@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.env
+.env.local
+data/uploads
+data/exports
+data/store.json
+*.log

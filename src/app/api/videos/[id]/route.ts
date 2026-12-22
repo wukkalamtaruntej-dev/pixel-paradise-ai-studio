@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { pollVideoJob } from "@/lib/providers/video";
+import { saveUploadedFile } from "@/lib/storage";
+import { newId, readDb, writeDb } from "@/lib/store";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const db = readDb();
+  const job = db.mediaJobs.find((j) => j.id === id);
+  if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
+
+  if ((job.status === "queued" || job.status === "processing") && job.providerJobId) {
+    try {
+      const polled = await pollVideoJob(job.providerJobId);
+      job.status = polled.status;
+      job.updatedAt = new Date().toISOString();
+      if (polled.status === "completed" && polled.outputUrl) {
+        const res = await fetch(polled.outputUrl);
+        if (res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          const saved = await saveUploadedFile({
+            subdir: `videos/${job.projectId}`,
+            originalName: `${job.id}.mp4`,
+            buffer: buf,
+          });
+          job.outputUrl = saved.url;
+          const proj = db.projects.find((p) => p.id === job.projectId);
+          const scn = proj?.scenes.find((s) => s.id === job.sceneId);
+          if (scn) {
+            if (job.kind === "lipsync") scn.lipsyncVideoUrl = saved.url;
+            else scn.videoUrl = saved.url;
+          }
+          db.apiUsage.unshift({
+            id: newId("use"),
+            projectId: job.projectId,
+            capability: job.kind,
+            provider: job.provider,
+            units: job.durationSec,
+            estimatedCostUsd: job.estimatedCostUsd || 0,
+            status: "success",
+            createdAt: new Date().toISOString(),
+          });
+        }
+      } else if (polled.status === "failed") {
+        job.errorMessage = polled.errorMessage;
+      }
+      writeDb(db);
+    } catch (err) {
+      return NextResponse.json({ job, pollWarning: err instanceof Error ? err.message : "Poll error" });
+    }
+  }
+  return NextResponse.json({ job });
+}

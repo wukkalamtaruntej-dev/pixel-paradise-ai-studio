@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { saveUploadedFile } from "@/lib/storage";
+import { readDb, writeDb } from "@/lib/store";
+
+export async function POST(req: Request) {
+  const form = await req.formData();
+  const file = form.get("file");
+  const projectId = String(form.get("projectId") || "");
+  const sceneId = String(form.get("sceneId") || "");
+  if (!(file instanceof File) || !file.type.startsWith("image/")) {
+    return NextResponse.json({ error: "Please upload a valid image file." }, { status: 400 });
+  }
+  const db = readDb();
+  const project = db.projects.find((p) => p.id === projectId);
+  const scene = project?.scenes.find((s) => s.id === sceneId);
+  if (!project || !scene) return NextResponse.json({ error: "Scene not found." }, { status: 404 });
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const saved = await saveUploadedFile({ subdir: `scenes/${projectId}`, originalName: file.name, buffer });
+  scene.imageUrl = saved.url;
+  project.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return NextResponse.json({ url: saved.url, project });
+}
