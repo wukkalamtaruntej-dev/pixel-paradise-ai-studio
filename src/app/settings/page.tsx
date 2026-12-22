@@ -28,7 +28,17 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Settings, API Keys &amp; Usage</h1>
           <p className="text-sm text-slate-400 mt-1">
-            All private API keys stay strictly on the server inside <code>.env.local</code> — they are never sent to browser JavaScript.
+            All private API keys stay strictly on the server (in <strong>Render → Environment</strong> or <code>.env.local</code>) — never in browser JavaScript.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/30 p-4 sm:p-5 text-sm text-emerald-100 space-y-1.5">
+          <div className="font-bold text-emerald-300 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4" />
+            Nothing is broken — your studio is already working at ₹0!
+          </div>
+          <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
+            <strong>FFmpeg MP4 export</strong>, Smart Script Splitter, Character Bible, 6 photorealistic backdrops, manual uploads, and live English/Telugu voice previews are already active with zero keys. The items marked <strong>Optional</strong> below are external AI/cloud add-ons you only need to add if you want paid API automation.
           </p>
         </div>
 
@@ -57,9 +67,19 @@ export default function SettingsPage() {
         </div>
 
         <section className="space-y-3">
-          <h2 className="font-bold text-white flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-violet-300" /> Provider Configuration Status
-          </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="font-bold text-white flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-violet-300" /> Provider Configuration Status
+            </h2>
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-semibold text-violet-300 hover:text-violet-200 underline"
+            >
+              Get a free Gemini Story AI key →
+            </a>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {providers.map((p) => (
               <div key={p.capability} className="studio-card rounded-2xl p-4 space-y-2">
@@ -69,8 +89,8 @@ export default function SettingsPage() {
                     <div className="text-xs text-slate-400">Adapter: {p.provider}{p.model ? ` · ${p.model}` : ""}</div>
                   </div>
                   <StatusBadge
-                    variant={p.configured ? "ok" : "warn"}
-                    label={p.configured ? "Configured" : "Needs Config"}
+                    variant={p.configured ? "ok" : "info"}
+                    label={p.configured ? "Active" : "Optional (₹0 Ready)"}
                   />
                 </div>
                 <div className="text-xs font-mono text-violet-300/90">
