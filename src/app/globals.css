@@ -4,6 +4,8 @@
 
 :root {
   color-scheme: dark;
+  --pp-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --pp-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
@@ -13,42 +15,273 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* ============================================================================
+   Ambient Aurora Background Orbs & Cursor Aura
+   ============================================================================ */
+.pp-aurora-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.pp-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.22;
+  will-change: transform;
+}
+
+.pp-orb-1 {
+  width: 460px;
+  height: 460px;
+  top: -120px;
+  left: -80px;
+  background: radial-gradient(circle, #7c3aed, transparent 70%);
+  animation: orbDrift1 18s ease-in-out infinite;
+}
+
+.pp-orb-2 {
+  width: 420px;
+  height: 420px;
+  top: 28%;
+  right: -120px;
+  background: radial-gradient(circle, #ec4899, transparent 70%);
+  animation: orbDrift2 22s ease-in-out infinite;
+}
+
+.pp-orb-3 {
+  width: 380px;
+  height: 380px;
+  bottom: -110px;
+  left: 30%;
+  background: radial-gradient(circle, #06b6d4, transparent 70%);
+  opacity: 0.16;
+  animation: orbDrift3 20s ease-in-out infinite;
+}
+
+.pp-cursor-aura {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 380px;
+  height: 380px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.11) 0%, rgba(236, 72, 153, 0.04) 40%, transparent 70%);
+  transition: transform 140ms ease-out;
+  will-change: transform;
+}
+
+.pp-scroll-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(90deg, #7c3aed, #ec4899, #06b6d4, #fbbf24);
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.65);
+  transition: width 90ms linear;
+}
+
+/* ============================================================================
+   Global Tap Ripple & Sparkle Overlay
+   ============================================================================ */
+.pp-fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 9999;
+}
+
+.pp-click-ripple {
+  position: fixed;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.45) 0%, rgba(236, 72, 153, 0.25) 45%, transparent 70%);
+  animation: ppRipple 600ms var(--pp-ease-smooth) forwards;
+  will-change: transform, opacity;
+}
+
+.pp-click-ripple-primary {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(236, 72, 153, 0.42) 45%, transparent 72%);
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.5);
+}
+
+.pp-click-ripple-soft {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 70%);
+}
+
+.pp-tap-spark {
+  position: fixed;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  animation: ppSparkFly 650ms var(--pp-ease-smooth) forwards;
+  will-change: transform, opacity;
+}
+
+.pp-tap-pop {
+  animation: ppTapPop 320ms var(--pp-ease-spring) !important;
+}
+
+/* ============================================================================
+   Studio Surfaces & Interactive Buttons
+   ============================================================================ */
 .studio-card {
-  background: linear-gradient(145deg, rgba(20, 24, 54, 0.92), rgba(14, 18, 41, 0.96));
+  background: linear-gradient(145deg, rgba(20, 24, 54, 0.88), rgba(14, 18, 41, 0.94));
   border: 1px solid rgba(99, 102, 241, 0.22);
+  backdrop-filter: blur(8px);
+  transition: transform 280ms var(--pp-ease-smooth), border-color 280ms var(--pp-ease-smooth), box-shadow 280ms var(--pp-ease-smooth);
+}
+
+.studio-card:hover {
+  border-color: rgba(168, 85, 247, 0.42);
+  box-shadow: 0 18px 42px -18px rgba(124, 58, 237, 0.42), 0 0 0 1px rgba(168, 85, 247, 0.14);
 }
 
 .studio-input {
-  @apply w-full rounded-xl bg-[#0a0d24] border border-[#2c3364] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500/60 focus:border-violet-400 transition;
+  @apply w-full rounded-xl bg-[#0a0d24] border border-[#2c3364] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500/60 focus:border-violet-400;
+  transition: transform 180ms var(--pp-ease-smooth), border-color 200ms var(--pp-ease-smooth), box-shadow 200ms var(--pp-ease-smooth), background-color 200ms var(--pp-ease-smooth);
+}
+
+.studio-input:focus {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px -8px rgba(139, 92, 246, 0.55);
+  background-color: #0e1230;
 }
 
 .studio-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+  position: relative;
+  overflow: hidden;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 disabled:cursor-not-allowed;
   background: linear-gradient(135deg, #7c3aed 0%, #a855f7 52%, #ec4899 100%);
-  box-shadow: 0 8px 24px -8px rgba(124, 58, 237, 0.7);
+  background-size: 160% 160%;
+  box-shadow: 0 10px 26px -8px rgba(124, 58, 237, 0.72);
+  transition: transform 220ms var(--pp-ease-spring), filter 220ms var(--pp-ease-smooth), box-shadow 220ms var(--pp-ease-smooth), background-position 450ms var(--pp-ease-smooth);
 }
+
+.studio-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+  transform: translateX(-130%);
+  transition: transform 650ms var(--pp-ease-smooth);
+  pointer-events: none;
+}
+
 .studio-btn-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-2px) scale(1.02);
+  background-position: 100% 50%;
   filter: brightness(1.08);
+  box-shadow: 0 16px 34px -8px rgba(236, 72, 153, 0.65), 0 0 22px -4px rgba(124, 58, 237, 0.55);
+}
+
+.studio-btn-primary:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.studio-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.95);
 }
 
 .studio-btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-200 border border-[#30386e] bg-[#121633] hover:bg-[#1a2048] hover:border-violet-400/50 transition-all duration-200 disabled:opacity-50;
+  position: relative;
+  overflow: hidden;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-200 border border-[#30386e] bg-[#121633] disabled:opacity-50;
+  transition: transform 200ms var(--pp-ease-spring), background-color 200ms var(--pp-ease-smooth), border-color 200ms var(--pp-ease-smooth), box-shadow 200ms var(--pp-ease-smooth);
 }
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.studio-btn-secondary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  background-color: #1b214d;
+  border-color: rgba(168, 85, 247, 0.58);
+  box-shadow: 0 10px 22px -12px rgba(139, 92, 246, 0.55);
 }
 
+.studio-btn-secondary:active:not(:disabled) {
+  transform: translateY(0) scale(0.95);
+}
+
+/* Gentle hover pop on sidebar icons & links */
+nav a svg,
+button svg {
+  transition: transform 240ms var(--pp-ease-spring);
+}
+nav a:hover svg,
+button:hover svg {
+  transform: scale(1.16) rotate(-4deg);
+}
+
+/* Interactive checkbox bounce */
+input[type="checkbox"]:checked {
+  animation: ppCheckPop 260ms var(--pp-ease-spring);
+}
+
+/* Animated route content entrance */
 .animate-fade-in {
-  animation: fadeInUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeInUp 0.42s var(--pp-ease-smooth) both;
+}
+
+/* Subtle breathing glow on brand icon */
+.pp-brand-glow {
+  animation: brandGlow 3.6s ease-in-out infinite;
+}
+
+/* ============================================================================
+   Keyframes
+   ============================================================================ */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ppRipple {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+}
+
+@keyframes ppSparkFly {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 18px)) scale(0.2); opacity: 0; }
+}
+
+@keyframes ppTapPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.94); }
+  70% { transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ppCheckPop {
+  0% { transform: scale(0.75); }
+  60% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+@keyframes brandGlow {
+  0%, 100% { box-shadow: 0 4px 16px -4px rgba(124, 58, 237, 0.65); }
+  50% { box-shadow: 0 6px 26px -2px rgba(236, 72, 153, 0.78), 0 0 18px -4px rgba(6, 182, 212, 0.5); }
+}
+
+@keyframes orbDrift1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(70px, 50px, 0) scale(1.12); }
+}
+
+@keyframes orbDrift2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-65px, -45px, 0) scale(1.1); }
+}
+
+@keyframes orbDrift3 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(55px, -40px, 0) scale(1.14); }
 }
 
 ::-webkit-scrollbar {
@@ -63,5 +296,19 @@ body {
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #4f46e5;
+  background: #7c3aed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-aurora-bg,
+  .pp-cursor-aura,
+  .pp-fx-layer,
+  .pp-scroll-bar {
+    display: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

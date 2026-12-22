@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StudioMotion } from "@/components/StudioMotion";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,8 +15,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#07091a] text-slate-100 antialiased">
-        {children}
+      <body className="min-h-screen bg-[#07091a] text-slate-100 antialiased relative overflow-x-hidden">
+        <StudioMotion />
+        <div className="relative z-10">{children}</div>
       </body>
     </html>
   );

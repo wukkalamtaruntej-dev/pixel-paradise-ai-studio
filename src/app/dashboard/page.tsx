@@ -127,12 +127,12 @@ export default function DashboardPage() {
             { label: "Saved Characters", value: charCount, icon: Users, color: "text-pink-300" },
             { label: "Active Mode", value: "₹0 Local", icon: Clock, color: "text-amber-300" },
           ].map((stat) => (
-            <div key={stat.label} className="studio-card rounded-2xl p-4 sm:p-5 flex items-center justify-between">
+            <div key={stat.label} className="studio-card rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 group cursor-default">
               <div>
                 <div className="text-xs text-slate-400">{stat.label}</div>
                 <div className="text-2xl font-bold text-white mt-1 tabular-nums">{stat.value}</div>
               </div>
-              <stat.icon className={`w-6 h-6 ${stat.color} opacity-85`} />
+              <stat.icon className={`w-6 h-6 ${stat.color} opacity-85 transition-transform duration-300 group-hover:scale-125 group-hover:rotate-6`} />
             </div>
           ))}
         </section>
@@ -168,7 +168,7 @@ export default function DashboardPage() {
                 return (
                   <article
                     key={p.id}
-                    className="studio-card rounded-2xl overflow-hidden flex flex-col group hover:border-violet-400/50 transition-all"
+                    className="studio-card rounded-2xl overflow-hidden flex flex-col group hover:border-violet-400/50 hover:-translate-y-1.5 transition-all duration-300"
                   >
                     <Link href={`/projects/${p.id}`} className="relative aspect-[16/9] bg-[#0a0d24] overflow-hidden block">
                       <img

@@ -59,11 +59,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex flex-col h-full">
       <Link
         href="/dashboard"
-        className="flex items-center gap-3 px-4 py-5 border-b border-[#1f254a]"
+        className="flex items-center gap-3 px-4 py-5 border-b border-[#1f254a] group"
         onClick={() => setMobileOpen(false)}
       >
         <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg shrink-0"
+          className="w-10 h-10 rounded-xl flex items-center justify-center shadow-lg shrink-0 pp-brand-glow transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6"
           style={{ background: "linear-gradient(135deg,#7c3aed,#ec4899,#06b6d4)" }}
         >
           <Clapperboard className="w-5 h-5 text-white" />
@@ -86,9 +86,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={href}
               href={href}
               onClick={() => setMobileOpen(false)}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 hover:translate-x-1 active:scale-95 ${
                 active
-                  ? "bg-gradient-to-r from-violet-600/35 to-fuchsia-600/20 text-white border border-violet-500/40 shadow-sm"
+                  ? "bg-gradient-to-r from-violet-600/35 to-fuchsia-600/20 text-white border border-violet-500/40 shadow-sm shadow-violet-900/50"
                   : "text-slate-300 hover:bg-[#171c3d] hover:text-white border border-transparent"
               }`}
             >
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="w-9" />
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto animate-fade-in">
+        <main key={pathname} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto animate-fade-in">
           {children}
         </main>
       </div>
