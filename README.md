@@ -2,6 +2,20 @@
 
 **Create Stories. Bring Characters to Life.**
 
+## Host Online in 2 Minutes (Share a Public Link)
+
+No command line needed — pick **one** button below and sign in with GitHub:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/wukkalamtaruntej-dev/pixel-paradise-ai-studio)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/wukkalamtaruntej-dev/pixel-paradise-ai-studio)
+
+- **Best overall (includes FFmpeg MP4 export):** Click **Deploy to Render** above → sign in with GitHub → click **Apply** (`render.yaml` auto-configures Docker + FFmpeg + free plan). Wait ~3 minutes and share your live `https://....onrender.com` link with anyone! *(Free Render instances sleep when idle and take ~30s to wake up.)*
+- **Fastest UI link (no FFmpeg):** Click **Deploy with Vercel** above → sign in with GitHub → click **Deploy**. Note: Vercel serverless does not run FFmpeg MP4 export and uses temporary `/tmp` storage.
+
+*(Works right away in **₹0 Mode** with zero API keys! Add Supabase or AI keys later only if you want persistent accounts or paid AI generation.)*
+
+---
+
 A complete full-stack AI realistic & 3D cartoon video creation platform built with **Next.js 15 (App Router, React 19, TypeScript)**, **Tailwind CSS**, **modular AI provider adapters**, **local ₹0 JSON DB + Supabase schema**, and **real FFmpeg MP4 export**.
 
 ## What Works Out of the Box (₹0 Budget, Zero Setup)

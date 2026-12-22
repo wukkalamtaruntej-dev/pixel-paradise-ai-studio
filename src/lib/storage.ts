@@ -1,9 +1,13 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 
-export const UPLOADS_ROOT = path.join(process.cwd(), "data", "uploads");
-export const EXPORTS_ROOT = path.join(process.cwd(), "data", "exports");
+const DATA_ROOT = process.env.VERCEL
+  ? path.join(os.tmpdir(), "pixel-paradise-data")
+  : path.join(process.cwd(), "data");
+export const UPLOADS_ROOT = path.join(DATA_ROOT, "uploads");
+export const EXPORTS_ROOT = path.join(DATA_ROOT, "exports");
 
 function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -11,9 +15,8 @@ function ensureDir(dir: string) {
 
 export function safeResolveDataPath(relativeUrlPath: string): string | null {
   const clean = path.normalize(relativeUrlPath).replace(/^(\.\.(\/|\\|$))+/, "");
-  const full = path.join(process.cwd(), "data", clean);
-  const dataRoot = path.join(process.cwd(), "data");
-  if (!full.startsWith(dataRoot + path.sep)) return null;
+  const full = path.join(DATA_ROOT, clean);
+  if (!full.startsWith(DATA_ROOT + path.sep)) return null;
   return full;
 }
 
