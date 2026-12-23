@@ -54,8 +54,8 @@ interface StudioScene {
 }
 
 const BACKDROPS = [
-  { id: "coral-pier", label: "Golden Lagoon", url: "/demo/coral-pier.jpg", fx: "sunbeams" as FxType, grade: "golden" as GradeType, kw: ["ocean","sea","beach","pier","lagoon","boat","island","sunset","sun","water","coast","tropical","paradise","travel","morning"] },
-  { id: "jade-cascade", label: "Jungle Waterfall", url: "/demo/jade-cascade.jpg", fx: "sunbeams" as FxType, grade: "natural" as GradeType, kw: ["jungle","waterfall","cascade","river","emerald","nature","adventure","green","mist","cliff","leo","ellie","bird","forest","wild"] },
+  { id: "coral-pier", label: "Golden Lagoon", url: "/demo/coral-pier.jpg", fx: "sunbeams" as FxType, grade: "golden" as GradeType, kw: ["ocean","sea","beach","pier","lagoon","boat","island","sunset","sun","water","coast","tropical","paradise","travel"] },
+  { id: "jade-cascade", label: "Jungle Waterfall", url: "/demo/jade-cascade.jpg", fx: "sunbeams" as FxType, grade: "natural" as GradeType, kw: ["jungle","waterfall","cascade","river","emerald","nature","adventure","green","mist","cliff","leo","ellie","bird","forest","wild","trail","జలపాతం"] },
   { id: "lantern-market", label: "Lantern Harbor", url: "/demo/lantern-market.jpg", fx: "fireflies" as FxType, grade: "golden" as GradeType, kw: ["lantern","market","harbor","street","festival","glow","lights","amber","night","evening","city","town","gold","walk"] },
   { id: "sakura-shrine", label: "Sakura Lake", url: "/demo/sakura-shrine.jpg", fx: "petals" as FxType, grade: "dawn" as GradeType, kw: ["japan","kyoto","sakura","blossom","cherry","shrine","temple","gate","mountain","lake","petal","dawn","spring","peace","calm"] },
   { id: "timber-cabin", label: "Twilight Cabin", url: "/demo/timber-cabin.jpg", fx: "fireflies" as FxType, grade: "moody" as GradeType, kw: ["cabin","house","home","pine","wood","cozy","twilight","smoke","warm","quiet","story","dream","sleep","escape"] },
@@ -148,7 +148,7 @@ function buildScenesFromText(raw: string, style: VisualStyle): StudioScene[] {
     const m = line.match(/^([A-Za-z\u0C00-\u0C7F0-9 _'-]{1,24}):\s*(.+)$/);
     const speaker = m ? m[1].trim().toUpperCase() : "NARRATOR";
     const text = m ? m[2].trim() : line;
-    const b = pickBackdrop(text, idx);
+    const b = pickBackdrop(`${speaker} ${text}`, idx);
     const words = text.split(/\s+/).filter(Boolean).length;
     const durationSec = Math.max(4, Math.min(10, Math.round((words / 2.4 + 1.4) * 2) / 2));
     const motion = MOTIONS[idx % MOTIONS.length];
@@ -729,7 +729,7 @@ export function CanvaStudio() {
   const hasCustomMedia = scenes.some((s) => Boolean(s.customFile));
 
   return (
-    <div className="min-h-screen flex flex-col text-slate-100">
+    <div className="min-h-screen sm:h-screen sm:overflow-hidden flex flex-col text-slate-100">
       {/* Slim Canva-Style Top Bar */}
       <header className="h-14 px-3 sm:px-5 border-b border-[#252b54] bg-[#0b0e23]/90 backdrop-blur-xl flex items-center justify-between gap-2 sticky top-0 z-30">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -1068,7 +1068,7 @@ export function CanvaStudio() {
                   <span>{soundOn ? "ON" : "OFF"}</span>
                 </button>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  English &amp; Telugu lines are spoken automatically during preview using your browser&apos;s voices (₹0). Upload custom music anytime in <Link href="/library" className="text-violet-300 underline">Music &amp; SFX</Link>.
+                  English &amp; Telugu lines are spoken automatically during preview using your browser&apos;s voices (₹0). Upload custom music anytime in <Link href="/library" prefetch={false} className="text-violet-300 underline">Music &amp; SFX</Link>.
                 </p>
                 {activeScene && (
                   <button type="button" onClick={() => speakLine(activeScene.text)} className="studio-btn-secondary w-full text-xs">
