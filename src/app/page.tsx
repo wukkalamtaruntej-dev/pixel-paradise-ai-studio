@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { CanvaStudio } from "@/components/CanvaStudio";
 
 export default function HomePage() {
-  redirect("/dashboard");
+  return <CanvaStudio />;
 }
