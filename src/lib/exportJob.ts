@@ -42,12 +42,15 @@ export async function runExportJob(exportJobId: string): Promise<void> {
       const segPath = path.join(tmpDir, `seg-${String(i).padStart(3, "0")}.mp4`);
       await renderSceneSegment({
         scene,
+        sceneIndex: i,
+        totalScenes: project.scenes.length,
         outPath: segPath,
         w,
         h,
         includeFades: job.includeFades,
         allowStillFallback: job.allowStillFallback,
         audioTracks: db.audioTracks,
+        shorts: job.shorts,
       });
       segmentPaths.push(segPath);
       const progress = Math.min(88, Math.round(10 + ((i + 1) / project.scenes.length) * 76));

@@ -6,7 +6,7 @@ export const createProjectSchema = z.object({
   language: z.enum(["english", "telugu", "english_telugu"]).default("english"),
   aspectRatio: z.enum(["16:9", "9:16"]).default("16:9"),
   visualStyle: z
-    .enum(["photorealistic", "3d_cartoon", "2d_storybook", "anime_cinematic"])
+    .enum(["photorealistic", "3d_cartoon", "3d_blocky", "2d_action", "2d_storybook", "anime_cinematic"])
     .default("photorealistic"),
   characterIds: z.array(z.string()).optional().default([]),
 });
@@ -107,4 +107,16 @@ export const exportSchema = z.object({
   resolution: z.enum(["720p", "1080p"]).default("720p"),
   includeFades: z.boolean().default(true),
   allowStillFallback: z.boolean().default(true),
+  shorts: z
+    .object({
+      captionStyle: z
+        .enum(["word_pop", "action_hook", "cinema", "bold", "minimal", "none"])
+        .optional(),
+      hookTitle: z.string().trim().max(80).optional(),
+      endCardTop: z.string().trim().max(40).optional(),
+      endCardBottom: z.string().trim().max(60).optional(),
+      blurFrame: z.boolean().optional(),
+      counterStart: z.number().int().min(0).max(99999999).optional(),
+    })
+    .optional(),
 });

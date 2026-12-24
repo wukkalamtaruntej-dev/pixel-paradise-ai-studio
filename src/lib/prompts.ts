@@ -12,6 +12,8 @@ export const DEMO_BACKDROPS = [
 export const STYLE_SUFFIX: Record<VisualStyle, string> = {
   photorealistic: "ultra-photorealistic 35mm cinema photography, natural volumetric lighting, authentic textures, shallow depth of field, zero text, zero watermark",
   "3d_cartoon": "high-end 3D animated cartoon feature film style, expressive large eyes, soft global illumination, vibrant colors, crisp fur and skin textures, zero text, zero watermark",
+  "3d_blocky": "stylized 3D blocky voxel adventure world, bright heroic lighting, glowing magic beams, expressive 2D-style faces on blocky characters, cinematic low-angle camera, zero text, zero watermark",
+  "2d_action": "bold 2D cartoon action animation frame, thick crisp dark outlines, vibrant flat-shaded colors, dramatic anime speed lines and glowing energy slashes, expressive faces, zero text, zero watermark",
   "2d_storybook": "hand-painted 2D animated storybook illustration, warm watercolor textures, expressive line art, gentle cinematic lighting, zero text, zero watermark",
   anime_cinematic: "cinematic anime film frame, lush painted backgrounds, golden atmospheric lighting, expressive characters, crisp line work, zero text, zero watermark",
 };

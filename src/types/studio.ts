@@ -1,6 +1,23 @@
 export type LanguageCode = "english" | "telugu" | "english_telugu";
 export type AspectRatio = "16:9" | "9:16";
-export type VisualStyle = "photorealistic" | "3d_cartoon" | "2d_storybook" | "anime_cinematic";
+export type VisualStyle =
+  | "photorealistic"
+  | "3d_cartoon"
+  | "3d_blocky"
+  | "2d_action"
+  | "2d_storybook"
+  | "anime_cinematic";
+
+export type CaptionStyle = "word_pop" | "action_hook" | "cinema" | "bold" | "minimal" | "none";
+
+export interface ExportShortsOptions {
+  captionStyle?: CaptionStyle;
+  hookTitle?: string;
+  endCardTop?: string;
+  endCardBottom?: string;
+  blurFrame?: boolean;
+  counterStart?: number;
+}
 
 export type VoiceType =
   | "cute_child"
@@ -62,6 +79,10 @@ export interface Scene {
   sfxTrackId?: string;
   sfxVolume: number;
   sfxStartSec: number;
+  fx?: string;
+  grade?: string;
+  showCounter?: boolean;
+  isEndCard?: boolean;
   dialogues: DialogueLine[];
 }
 
@@ -108,6 +129,7 @@ export interface ExportJob {
   aspectRatio: AspectRatio;
   includeFades: boolean;
   allowStillFallback: boolean;
+  shorts?: ExportShortsOptions;
   progress: number;
   outputUrl?: string;
   errorMessage?: string;

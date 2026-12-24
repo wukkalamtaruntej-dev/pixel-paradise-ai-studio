@@ -31,12 +31,12 @@ import {
 } from "lucide-react";
 
 type AspectRatio = "16:9" | "9:16";
-type VisualStyle = "photorealistic" | "3d_cartoon" | "anime_cinematic" | "2d_storybook";
+type VisualStyle = "photorealistic" | "3d_cartoon" | "3d_blocky" | "2d_action" | "anime_cinematic" | "2d_storybook";
 type LanguageCode = "english" | "telugu" | "english_telugu";
 type MotionType = "zoomIn" | "zoomOut" | "panRight" | "panLeft" | "tiltUp";
-type FxType = "sunbeams" | "rain" | "fireflies" | "petals" | "clear";
-type GradeType = "natural" | "golden" | "moody" | "dawn" | "noir";
-type CaptionStyle = "cinema" | "bold" | "minimal" | "none";
+type FxType = "sunbeams" | "rain" | "fireflies" | "petals" | "speedlines" | "freeze" | "clear";
+type GradeType = "natural" | "golden" | "moody" | "dawn" | "noir" | "freeze";
+type CaptionStyle = "word_pop" | "action_hook" | "cinema" | "bold" | "minimal" | "none";
 type LeftTab = "create" | "backgrounds" | "text" | "audio";
 
 interface StudioScene {
@@ -50,33 +50,108 @@ interface StudioScene {
   motion: MotionType;
   fx: FxType;
   grade: GradeType;
+  showCounter?: boolean;
+  isEndCard?: boolean;
   prompt: string;
 }
 
 const BACKDROPS = [
   { id: "coral-pier", label: "Golden Lagoon", url: "/demo/coral-pier.jpg", fx: "sunbeams" as FxType, grade: "golden" as GradeType, kw: ["ocean","sea","beach","pier","lagoon","boat","island","sunset","sun","water","coast","tropical","paradise","travel"] },
   { id: "jade-cascade", label: "Jungle Waterfall", url: "/demo/jade-cascade.jpg", fx: "sunbeams" as FxType, grade: "natural" as GradeType, kw: ["jungle","waterfall","cascade","river","emerald","nature","adventure","green","mist","cliff","leo","ellie","bird","forest","wild","trail","జలపాతం"] },
-  { id: "lantern-market", label: "Lantern Harbor", url: "/demo/lantern-market.jpg", fx: "fireflies" as FxType, grade: "golden" as GradeType, kw: ["lantern","market","harbor","street","festival","glow","lights","amber","night","evening","city","town","gold","walk"] },
+  { id: "lantern-market", label: "Lantern Harbor", url: "/demo/lantern-market.jpg", fx: "fireflies" as FxType, grade: "golden" as GradeType, kw: ["lantern","market","harbor","street","festival","glow","lights","amber","night","evening","city","town","bell","bells","gold","walk"] },
   { id: "sakura-shrine", label: "Sakura Lake", url: "/demo/sakura-shrine.jpg", fx: "petals" as FxType, grade: "dawn" as GradeType, kw: ["japan","kyoto","sakura","blossom","cherry","shrine","temple","gate","mountain","lake","petal","dawn","spring","peace","calm"] },
   { id: "timber-cabin", label: "Twilight Cabin", url: "/demo/timber-cabin.jpg", fx: "fireflies" as FxType, grade: "moody" as GradeType, kw: ["cabin","house","home","pine","wood","cozy","twilight","smoke","warm","quiet","story","dream","sleep","escape"] },
-  { id: "tide-lighthouse", label: "Storm Lighthouse", url: "/demo/tide-lighthouse.jpg", fx: "rain" as FxType, grade: "noir" as GradeType, kw: ["lighthouse","storm","cliff","wave","dark","rain","beacon","wind","guide","lost","hope","shore","mystery","crash"] },
+  { id: "tide-lighthouse", label: "Storm Lighthouse", url: "/demo/tide-lighthouse.jpg", fx: "rain" as FxType, grade: "noir" as GradeType, kw: ["lighthouse","storm","cliff","wave","dark","rain","beacon","wind","guide","lost","hope","shore","mystery","crash","cracked","broken","silent","punch","hit","hits","shadow","touch"] },
 ];
 
-const QUICK_IDEAS = [
+interface QuickPreset {
+  label: string;
+  badge?: string;
+  style: VisualStyle;
+  lang: LanguageCode;
+  aspect: AspectRatio;
+  captionStyle: CaptionStyle;
+  hookTitle?: string;
+  endCardTop?: string;
+  endCardBottom?: string;
+  blurFrame?: boolean;
+  text: string;
+  sceneOverrides?: Record<number, Partial<Pick<StudioScene, "fx" | "grade" | "showCounter" | "isEndCard" | "backdrop" | "durationSec">>>;
+}
+
+const QUICK_IDEAS: QuickPreset[] = [
   {
-    label: "Travel Reel",
-    style: "photorealistic" as VisualStyle,
-    lang: "english" as LanguageCode,
-    text: `Welcome to a hidden corner of paradise where golden sunlight pours across the quiet lagoon.
+    label: "Four Bells",
+    badge: "Viral 3D",
+    style: "3d_blocky",
+    lang: "english",
+    aspect: "9:16",
+    captionStyle: "word_pop",
+    hookTitle: "THE 4TH BELL",
+    endCardTop: "PART 2",
+    endCardBottom: "COMING SOON",
+    blurFrame: false,
+    text: `In this town, when you turn thirteen, you ring one of four ancient bells.
 
-Follow the swaying palms to an emerald waterfall wrapped in warm morning mist.
+Ring the Storm Bell, and lightning wakes inside your fists.
 
-When twilight falls, glowing paper lanterns turn the harbor water into liquid gold.`,
+Ring the Forest Bell, and the whole ground fights for you.
+
+The fourth bell is cracked. It has stayed silent for five hundred years.
+
+When I pulled the rope, everyone laughed... until the sky went silent.
+
+Something inside the broken bell whispered back: Finally, someone listens.`,
+    sceneOverrides: {
+      0: { backdrop: "/demo/lantern-market.jpg", durationSec: 4 },
+      1: { backdrop: "/demo/tide-lighthouse.jpg", fx: "speedlines", grade: "noir", durationSec: 3.5 },
+      2: { backdrop: "/demo/jade-cascade.jpg", fx: "sunbeams", grade: "natural", durationSec: 3.5 },
+      3: { backdrop: "/demo/timber-cabin.jpg", fx: "fireflies", grade: "moody", durationSec: 4 },
+      4: { backdrop: "/demo/tide-lighthouse.jpg", fx: "freeze", grade: "freeze", durationSec: 4.5 },
+      5: { backdrop: "/demo/lantern-market.jpg", fx: "speedlines", grade: "golden", isEndCard: true, durationSec: 4.5 },
+    },
+  },
+  {
+    label: "Shadow Martial",
+    badge: "Action 2D",
+    style: "2d_action",
+    lang: "english",
+    aspect: "9:16",
+    captionStyle: "action_hook",
+    hookTitle: "NOBODY EVER TOUCHED HER",
+    endCardTop: "FULL FILM",
+    endCardBottom: "ON MY CHANNEL",
+    blurFrame: true,
+    text: `HERO: Nobody has ever touched me. Do you want to know why?
+
+NARRATOR: Three hundred hits in one minute. You see none of them.
+
+NARRATOR: Your eyes need a quarter second. But touch is faster than sight.
+
+NARRATOR: So you stop looking... and wait to be hit.
+
+HERO: I wasn't throwing a punch.
+
+RIVAL: You could have done this for ten years. I quit.`,
+    sceneOverrides: {
+      0: { backdrop: "/demo/sakura-shrine.jpg", fx: "speedlines", grade: "moody", durationSec: 4 },
+      1: { backdrop: "/demo/tide-lighthouse.jpg", fx: "speedlines", grade: "noir", showCounter: true, durationSec: 4 },
+      2: { backdrop: "/demo/timber-cabin.jpg", fx: "freeze", grade: "freeze", durationSec: 4 },
+      3: { backdrop: "/demo/timber-cabin.jpg", fx: "freeze", grade: "freeze", durationSec: 3.5 },
+      4: { backdrop: "/demo/lantern-market.jpg", fx: "speedlines", grade: "golden", durationSec: 3.5 },
+      5: { backdrop: "/demo/sakura-shrine.jpg", fx: "petals", grade: "dawn", isEndCard: true, durationSec: 4 },
+    },
   },
   {
     label: "Leo's Jungle",
-    style: "3d_cartoon" as VisualStyle,
-    lang: "english_telugu" as LanguageCode,
+    style: "3d_cartoon",
+    lang: "english_telugu",
+    aspect: "16:9",
+    captionStyle: "bold",
+    hookTitle: "",
+    endCardTop: "",
+    endCardBottom: "",
+    blurFrame: false,
     text: `LEO: Wow! What a beautiful morning in the jungle!
 
 ELLIE: Good morning, Leo! Stay close to the waterfall trail.
@@ -84,20 +159,20 @@ ELLIE: Good morning, Leo! Stay close to the waterfall trail.
 BLUE BIRD: పైకి చూడు! నేను ఒక అద్భుతమైన జలపాతం చూశాను!`,
   },
   {
-    label: "Stormy Short",
-    style: "photorealistic" as VisualStyle,
-    lang: "english" as LanguageCode,
-    text: `Every storm tests the edge of the world, where dark cliffs meet the roaring tide.
+    label: "Travel Reel",
+    style: "photorealistic",
+    lang: "english",
+    aspect: "16:9",
+    captionStyle: "cinema",
+    hookTitle: "",
+    endCardTop: "",
+    endCardBottom: "",
+    blurFrame: false,
+    text: `Welcome to a hidden corner of paradise where golden sunlight pours across the quiet lagoon.
 
-High above the crashing waves, one steady lighthouse beam guides travelers safely home.`,
-  },
-  {
-    label: "Kyoto Dawn",
-    style: "photorealistic" as VisualStyle,
-    lang: "english" as LanguageCode,
-    text: `At first light in Kyoto, gentle mist drifts silently across the mountain lake.
+Follow the swaying palms to an emerald waterfall wrapped in warm morning mist.
 
-Pink cherry blossom petals float past the vermilion torii gate toward the snow-capped peak.`,
+When twilight falls, glowing paper lanterns turn the harbor water into liquid gold.`,
   },
 ];
 
@@ -113,6 +188,7 @@ const GRADES: Record<GradeType, { label: string; filter: string; tint: string }>
   moody: { label: "Blue Hour", filter: "brightness(0.84) contrast(1.18) saturate(0.90) hue-rotate(-8deg)", tint: "rgba(10,32,58,0.28)" },
   dawn: { label: "Soft Dawn", filter: "brightness(1.06) contrast(0.98) saturate(1.06)", tint: "rgba(255,196,204,0.14)" },
   noir: { label: "Cinema", filter: "brightness(0.86) contrast(1.26) saturate(0.75)", tint: "rgba(4,16,28,0.22)" },
+  freeze: { label: "Silence B&W", filter: "grayscale(0.92) brightness(0.78) contrast(1.28)", tint: "rgba(6,8,18,0.34)" },
 };
 
 const MOTIONS: MotionType[] = ["zoomIn", "panRight", "zoomOut", "panLeft", "tiltUp"];
@@ -128,7 +204,11 @@ function pickBackdrop(text: string, idx: number) {
   return best;
 }
 
-function buildScenesFromText(raw: string, style: VisualStyle): StudioScene[] {
+function buildScenesFromText(
+  raw: string,
+  style: VisualStyle,
+  overrides?: QuickPreset["sceneOverrides"]
+): StudioScene[] {
   const clean = raw.trim() || QUICK_IDEAS[0].text;
   let blocks = clean.split(/\n\s*\n+/).map((b) => b.replace(/\s+/g, " ").trim()).filter(Boolean);
   if (blocks.length <= 1) {
@@ -140,9 +220,13 @@ function buildScenesFromText(raw: string, style: VisualStyle): StudioScene[] {
       ? "ultra photorealistic 35mm cinema film"
       : style === "3d_cartoon"
         ? "high-end 3D animated cartoon feature film"
-        : style === "anime_cinematic"
-          ? "cinematic anime movie frame"
-          : "hand-painted animated storybook illustration";
+        : style === "3d_blocky"
+          ? "3D blocky voxel fantasy adventure world, glowing magic beams, expressive 2D faces on blocky heroes, dynamic low-angle camera"
+          : style === "2d_action"
+            ? "bold 2D cartoon action animation, thick dark outlines, anime speed lines, energy slashes, flat vibrant shading"
+            : style === "anime_cinematic"
+              ? "cinematic anime movie frame"
+              : "hand-painted animated storybook illustration";
 
   return blocks.slice(0, 12).map((line, idx) => {
     const m = line.match(/^([A-Za-z\u0C00-\u0C7F0-9 _'-]{1,24}):\s*(.+)$/);
@@ -150,17 +234,20 @@ function buildScenesFromText(raw: string, style: VisualStyle): StudioScene[] {
     const text = m ? m[2].trim() : line;
     const b = pickBackdrop(`${speaker} ${text}`, idx);
     const words = text.split(/\s+/).filter(Boolean).length;
-    const durationSec = Math.max(4, Math.min(10, Math.round((words / 2.4 + 1.4) * 2) / 2));
+    const durationSec = Math.max(3, Math.min(10, Math.round((words / 2.6 + 1.2) * 2) / 2));
     const motion = MOTIONS[idx % MOTIONS.length];
+    const ov = overrides?.[idx];
     return {
       id: `sc-${Date.now()}-${idx}`,
       speaker,
       text,
-      backdrop: b.url,
-      durationSec,
+      backdrop: ov?.backdrop || b.url,
+      durationSec: ov?.durationSec ?? durationSec,
       motion,
-      fx: b.fx,
-      grade: b.grade,
+      fx: ov?.fx ?? b.fx,
+      grade: ov?.grade ?? b.grade,
+      showCounter: ov?.showCounter ?? false,
+      isEndCard: ov?.isEndCard ?? false,
       prompt: `${styleDesc}, ${b.label}, cinematic ${motion}, "${text.slice(0, 75)}"`,
     };
   });
@@ -173,18 +260,25 @@ function fmt(sec: number) {
 }
 
 export function CanvaStudio() {
-  const [title, setTitle] = useState("Golden Lagoon Escape");
-  const [promptBox, setPromptBox] = useState(QUICK_IDEAS[0].text);
-  const [style, setStyle] = useState<VisualStyle>("photorealistic");
-  const [language, setLanguage] = useState<LanguageCode>("english");
+  const defaultPreset = QUICK_IDEAS[0];
+  const [title, setTitle] = useState(defaultPreset.label);
+  const [promptBox, setPromptBox] = useState(defaultPreset.text);
+  const [style, setStyle] = useState<VisualStyle>(defaultPreset.style);
+  const [language, setLanguage] = useState<LanguageCode>(defaultPreset.lang);
   const [selectedCast, setSelectedCast] = useState<string[]>([]);
-  const [aspect, setAspect] = useState<AspectRatio>("16:9");
-  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>("cinema");
+  const [aspect, setAspect] = useState<AspectRatio>(defaultPreset.aspect);
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(defaultPreset.captionStyle);
+  const [hookTitle, setHookTitle] = useState(defaultPreset.hookTitle || "");
+  const [endCardTop, setEndCardTop] = useState(defaultPreset.endCardTop || "");
+  const [endCardBottom, setEndCardBottom] = useState(defaultPreset.endCardBottom || "");
+  const [blurFrame, setBlurFrame] = useState(Boolean(defaultPreset.blurFrame));
   const [leftTab, setLeftTab] = useState<LeftTab>("create");
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [scenes, setScenes] = useState<StudioScene[]>(() => buildScenesFromText(QUICK_IDEAS[0].text, "photorealistic"));
+  const [scenes, setScenes] = useState<StudioScene[]>(() =>
+    buildScenesFromText(defaultPreset.text, defaultPreset.style, defaultPreset.sceneOverrides)
+  );
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playhead, setPlayhead] = useState(0);
@@ -333,21 +427,80 @@ export function CanvaStudio() {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.filter = g.filter;
-      ctx.drawImage(el, (w - dw) / 2 + tx, (h - dh) / 2 + ty, dw, dh);
-      ctx.filter = "none";
-      ctx.fillStyle = g.tint;
-      ctx.fillRect(0, 0, w, h);
+      if (aspect === "9:16" && blurFrame) {
+        // Blurred zoomed vertical backdrop (like Video 1)
+        ctx.save();
+        ctx.filter = `blur(18px) brightness(0.68) ${g.filter}`;
+        const bgRatio = Math.max(w / mw, h / mh) * 1.16;
+        ctx.drawImage(el, (w - mw * bgRatio) / 2, (h - mh * bgRatio) / 2, mw * bgRatio, mh * bgRatio);
+        ctx.restore();
+        // Crisp centered action frame
+        const fgH = h * 0.52;
+        const fgY = (h - fgH) / 2;
+        const fgRatio = Math.max(w / mw, fgH / mh);
+        const fdw = mw * fgRatio * scale;
+        const fdh = mh * fgRatio * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, fgY, w, fgH);
+        ctx.clip();
+        ctx.filter = g.filter;
+        ctx.drawImage(el, (w - fdw) / 2 + tx, fgY + (fgH - fdh) / 2 + ty, fdw, fdh);
+        ctx.filter = "none";
+        ctx.fillStyle = g.tint;
+        ctx.fillRect(0, fgY, w, fgH);
+        ctx.restore();
+        ctx.strokeStyle = "rgba(255,255,255,0.14)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, fgY); ctx.lineTo(w, fgY);
+        ctx.moveTo(0, fgY + fgH); ctx.lineTo(w, fgY + fgH);
+        ctx.stroke();
+      } else {
+        ctx.filter = g.filter;
+        ctx.drawImage(el, (w - dw) / 2 + tx, (h - dh) / 2 + ty, dw, dh);
+        ctx.filter = "none";
+        ctx.fillStyle = g.tint;
+        ctx.fillRect(0, 0, w, h);
+      }
 
       // Soft cinema vignette
       const vig = ctx.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.72);
       vig.addColorStop(0, "rgba(0,0,0,0)");
-      vig.addColorStop(1, "rgba(0,0,0,0.42)");
+      vig.addColorStop(1, sc.fx === "freeze" ? "rgba(0,0,0,0.72)" : "rgba(0,0,0,0.42)");
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
 
-      // Live atmospheric FX
-      if (sc.fx === "rain") {
+      // Live atmospheric & viral cartoon FX
+      if (sc.fx === "speedlines") {
+        const cx = w / 2, cy = h / 2;
+        ctx.save();
+        for (let i = 0; i < 34; i++) {
+          const ang = (i / 34) * Math.PI * 2 + Math.sin(clock * 6 + i) * 0.04;
+          const r1 = w * (0.28 + ((i * 19 + Math.floor(clock * 16)) % 10) * 0.02);
+          const r2 = Math.max(w, h) * 0.85;
+          ctx.strokeStyle = i % 3 === 0 ? "rgba(255,245,200,0.45)" : "rgba(216,180,254,0.34)";
+          ctx.lineWidth = i % 4 === 0 ? 3.2 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+          ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (sc.fx === "freeze") {
+        // Dramatic dark spotlight + concentric floor ripples (like Videos 1 & 2)
+        ctx.save();
+        const ry = aspect === "9:16" ? h * 0.64 : h * 0.76;
+        for (let i = 0; i < 3; i++) {
+          const phase = ((clock * 0.55 + i * 0.33) % 1);
+          ctx.strokeStyle = `rgba(255,255,255,${(1 - phase) * 0.34})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(w / 2, ry, w * (0.14 + phase * 0.28), w * (0.04 + phase * 0.08), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (sc.fx === "rain") {
         ctx.strokeStyle = "rgba(218,240,255,0.42)";
         ctx.lineWidth = Math.max(1, w / 860);
         for (let i = 0; i < 60; i++) {
@@ -390,20 +543,144 @@ export function CanvaStudio() {
       ctx.restore();
     };
 
-    const drawCaption = (ctx: CanvasRenderingContext2D, text: string, speaker: string, w: number, h: number) => {
-      if (captionStyle === "none" || !text.trim()) return;
+    const drawStroked = (ctx: CanvasRenderingContext2D, txt: string, x: number, y: number, fill: string, strokeW: number) => {
+      ctx.lineJoin = "round";
+      ctx.lineWidth = strokeW;
+      ctx.strokeStyle = "#000000";
+      ctx.shadowColor = "rgba(0,0,0,0.75)";
+      ctx.shadowBlur = 12;
+      ctx.strokeText(txt, x, y);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = fill;
+      ctx.fillText(txt, x, y);
+    };
+
+    const drawOverlays = (
+      ctx: CanvasRenderingContext2D,
+      sc: StudioScene,
+      scIdx: number,
+      progress: number,
+      w: number,
+      h: number
+    ) => {
       ctx.save();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const display = speaker && speaker !== "NARRATOR" ? `${speaker}: ${text}` : text;
-      const fontSize = Math.round(aspect === "9:16" ? w * 0.048 : h * 0.05);
-      const font = `${captionStyle === "bold" ? "800" : "600"} ${fontSize}px system-ui, -apple-system, sans-serif`;
-      ctx.font = font;
+      const isVert = aspect === "9:16";
 
-      const words = display.split(/\s+/);
+      // 1) Top Hook Banner (like Video 1 "NOBODY EVER TOUCHED HER")
+      const cleanHook = hookTitle.trim().toUpperCase();
+      if (cleanHook && (scIdx === 0 || (blurFrame && isVert))) {
+        const hw = cleanHook.split(/\s+/);
+        const split = Math.max(1, Math.floor(hw.length / 2));
+        const p1 = hw.slice(0, split).join(" ");
+        const p2 = hw.slice(split).join(" ");
+        const hSize = Math.round(isVert ? w * 0.072 : h * 0.068);
+        ctx.font = `900 ${hSize}px system-ui, -apple-system, sans-serif`;
+        drawStroked(ctx, p1, w / 2, h * (isVert ? 0.085 : 0.09), "#ffffff", Math.max(6, hSize * 0.22));
+        if (p2) {
+          drawStroked(ctx, p2, w / 2, h * (isVert ? 0.085 : 0.09) + hSize * 1.12, "#fbbf24", Math.max(6, hSize * 0.22));
+        }
+      }
+
+      // 2) Animated Floating Hit Counter (like Video 1 "1,000,101")
+      if (sc.showCounter) {
+        const val = 1000101 + scIdx * 40 + Math.floor(progress * 240);
+        const cSize = Math.round(isVert ? w * 0.075 : h * 0.07);
+        ctx.font = `900 ${cSize}px system-ui, -apple-system, sans-serif`;
+        drawStroked(ctx, val.toLocaleString("en-US"), w / 2, h * (isVert ? 0.205 : 0.14), "#ffffff", Math.max(6, cSize * 0.2));
+      }
+
+      // 3) Cliffhanger End Card (like Video 2 "PART 2 / COMING SOON")
+      const isFinal = Boolean(sc.isEndCard) || scIdx === scenes.length - 1;
+      const showEnd = isFinal && Boolean(endCardTop.trim() || endCardBottom.trim());
+      if (showEnd && (sc.isEndCard || progress > 0.35 || !isPlaying)) {
+        const bigSize = Math.round(isVert ? w * 0.145 : h * 0.15);
+        const subSize = Math.round(isVert ? w * 0.064 : h * 0.07);
+        const pop = Math.min(1, (sc.isEndCard ? progress : (progress - 0.35) / 0.25) * 4);
+        const scale = isPlaying ? 1 + (1 - Math.max(0, pop)) * 0.22 : 1;
+        ctx.save();
+        ctx.translate(w / 2, h * (isVert ? 0.67 : 0.64));
+        ctx.scale(scale, scale);
+        if (endCardTop.trim()) {
+          ctx.font = `900 ${bigSize}px system-ui, -apple-system, sans-serif`;
+          drawStroked(ctx, endCardTop.toUpperCase(), 0, 0, "#fbbf24", Math.max(8, bigSize * 0.2));
+        }
+        if (endCardBottom.trim()) {
+          ctx.font = `900 ${subSize}px system-ui, -apple-system, sans-serif`;
+          drawStroked(ctx, endCardBottom.toUpperCase(), 0, bigSize * 0.85, "#ffffff", Math.max(6, subSize * 0.22));
+        }
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      // 4) Captions
+      const text = sc.text.trim();
+      if (captionStyle === "none" || !text) {
+        ctx.restore();
+        return;
+      }
+      const words = text.split(/\s+/).filter(Boolean);
+
+      if (captionStyle === "word_pop") {
+        // Video 2 style: chunky single-word pop-in with speaker/power color coding
+        const wIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
+        const word = words[wIdx];
+        const wordPhase = (progress * words.length) - Math.floor(progress * words.length);
+        const bounce = isPlaying ? 1 + Math.max(0, 1 - wordPhase * 4.5) * 0.2 : 1;
+        const palette = ["#ffffff", "#fbbf24", "#67e8f9", "#86efac", "#f0abfc"];
+        const power = /^(why|none|wait|stop|never|finally|storm|sun|forest|broken|cracked|silent|touch|sight|yes|quit|two|dark)$/i.test(
+          word.replace(/[^a-z]/gi, "")
+        );
+        const color = power ? "#fbbf24" : sc.speaker !== "NARRATOR" && wIdx % 2 === 0 ? "#67e8f9" : palette[wIdx % palette.length];
+        const fontSize = Math.round(isVert ? w * 0.105 : h * 0.105);
+        ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        ctx.save();
+        ctx.translate(w / 2, h * (isVert ? 0.72 : 0.78));
+        ctx.scale(bounce, bounce);
+        drawStroked(ctx, word, 0, 0, color, Math.max(7, fontSize * 0.22));
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      if (captionStyle === "action_hook") {
+        // Video 1 style: bold uppercase 4-word lines with yellow power word
+        const chunks: string[][] = [];
+        for (let i = 0; i < words.length; i += 4) chunks.push(words.slice(i, i + 4));
+        const cIdx = Math.min(chunks.length - 1, Math.floor(progress * chunks.length));
+        const chunk = chunks[cIdx];
+        const fontSize = Math.round(isVert ? w * 0.068 : h * 0.068);
+        ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        const rows = chunk.length > 2 ? [chunk.slice(0, 2), chunk.slice(2)] : [chunk];
+        const baseY = h * (isVert ? 0.80 : 0.82);
+        const lh = fontSize * 1.24;
+        rows.forEach((row, ri) => {
+          const upperWords = row.map((wd) => wd.toUpperCase());
+          const joined = upperWords.join(" ");
+          const totalW = ctx.measureText(joined).width;
+          let xCursor = w / 2 - totalW / 2;
+          const y = baseY - (rows.length - 1 - ri) * lh;
+          ctx.textAlign = "left";
+          upperWords.forEach((uw, wi) => {
+            const isYellow = (ri === rows.length - 1 && wi === upperWords.length - 1) || uw.length >= 7;
+            drawStroked(ctx, uw, xCursor, y, isYellow ? "#fbbf24" : "#ffffff", Math.max(6, fontSize * 0.22));
+            xCursor += ctx.measureText(uw + " ").width;
+          });
+          ctx.textAlign = "center";
+        });
+        ctx.restore();
+        return;
+      }
+
+      const display = sc.speaker && sc.speaker !== "NARRATOR" ? `${sc.speaker}: ${text}` : text;
+      const fontSize = Math.round(isVert ? w * 0.048 : h * 0.05);
+      ctx.font = `${captionStyle === "bold" ? "800" : "600"} ${fontSize}px system-ui, -apple-system, sans-serif`;
+      const dispWords = display.split(/\s+/);
       const lines: string[] = [];
       let cur = "";
-      for (const wd of words) {
+      for (const wd of dispWords) {
         const test = cur ? `${cur} ${wd}` : wd;
         if (ctx.measureText(test).width > w * 0.82 && cur) { lines.push(cur); cur = wd; }
         else cur = test;
@@ -423,7 +700,7 @@ export function CanvaStudio() {
         ctx.shadowBlur = 10;
         clamped.forEach((ln, i) => ctx.fillText(ln, w / 2, h - h * 0.075 - (clamped.length - 1 - i) * lh));
       } else if (captionStyle === "bold") {
-        const baseY = aspect === "9:16" ? h * 0.72 : h * 0.78;
+        const baseY = isVert ? h * 0.72 : h * 0.78;
         clamped.forEach((ln, i) => {
           const y = baseY - (clamped.length - 1 - i) * lh;
           const tw = ctx.measureText(ln).width;
@@ -478,7 +755,7 @@ export function CanvaStudio() {
           const w = canvas.width, h = canvas.height;
           ctx.clearRect(0, 0, w, h);
           const cur = sceneAt(playhead);
-          const trans = 0.6;
+          const trans = 0.5;
           const timeLeft = cur.scene.durationSec - cur.localT;
           if (cur.idx + 1 < scenes.length && timeLeft < trans && isPlaying) {
             const tp = 1 - timeLeft / trans;
@@ -487,7 +764,7 @@ export function CanvaStudio() {
           } else {
             drawScene(ctx, cur.scene, w, h, isPlaying ? cur.progress : 0.25 + 0.1 * Math.sin(clock * 0.4), 1, clock);
           }
-          drawCaption(ctx, cur.scene.text, cur.scene.speaker, w, h);
+          drawOverlays(ctx, cur.scene, cur.idx, isPlaying ? cur.progress : (0.18 + ((clock * 0.22) % 0.78)), w, h);
         }
       }
       raf = requestAnimationFrame(loop);
@@ -495,7 +772,7 @@ export function CanvaStudio() {
 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, playhead, scenes, aspect, captionStyle, sceneAt, totalSec, speakLine, stopSpeech, setAmbient, exporting]);
+  }, [isPlaying, playhead, scenes, aspect, captionStyle, hookTitle, endCardTop, endCardBottom, blurFrame, sceneAt, totalSec, speakLine, stopSpeech, setAmbient, exporting]);
 
   const togglePlay = () => {
     const next = !isPlaying;
@@ -699,6 +976,10 @@ export function CanvaStudio() {
         musicVolume: 0.25,
         sfxVolume: 0.5,
         sfxStartSec: 0,
+        fx: sc.fx,
+        grade: sc.grade,
+        showCounter: Boolean(sc.showCounter),
+        isEndCard: Boolean(sc.isEndCard),
         dialogues: [{ id: `d-${i}`, speaker: sc.speaker, text: sc.text }],
       }));
       await fetch("/api/scenes", {
@@ -726,7 +1007,19 @@ export function CanvaStudio() {
       const eRes = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId, resolution: "720p", includeFades: true, allowStillFallback: true }),
+        body: JSON.stringify({
+          projectId,
+          resolution: "720p",
+          includeFades: true,
+          allowStillFallback: true,
+          shorts: {
+            captionStyle,
+            hookTitle: hookTitle.trim() || undefined,
+            endCardTop: endCardTop.trim() || undefined,
+            endCardBottom: endCardBottom.trim() || undefined,
+            blurFrame,
+          },
+        }),
       });
       const eData = await eRes.json();
       if (!eRes.ok) throw new Error(eData.error || "MP4 export failed");
@@ -907,16 +1200,31 @@ export function CanvaStudio() {
                         setPromptBox(q.text);
                         setStyle(q.style);
                         setLanguage(q.lang);
+                        setAspect(q.aspect);
+                        setCaptionStyle(q.captionStyle);
+                        setHookTitle(q.hookTitle || "");
+                        setEndCardTop(q.endCardTop || "");
+                        setEndCardBottom(q.endCardBottom || "");
+                        setBlurFrame(Boolean(q.blurFrame));
                         setTitle(q.label);
-                        const built = buildScenesFromText(q.text, q.style);
+                        const built = buildScenesFromText(q.text, q.style, q.sceneOverrides);
                         setScenes(built);
                         setSelectedIdx(0);
                         setPlayhead(0);
-                        showToast(`Loaded "${q.label}"`);
+                        showToast(`Loaded "${q.label}" (${q.aspect})`);
                       }}
-                      className="px-2.5 py-1 rounded-full text-xs border border-[#2c3364] bg-[#131838] text-slate-200 hover:border-violet-400 transition"
+                      className={`px-2.5 py-1 rounded-full text-xs border transition flex items-center gap-1 ${
+                        title === q.label
+                          ? "border-fuchsia-400 bg-violet-600/35 text-white"
+                          : "border-[#2c3364] bg-[#131838] text-slate-200 hover:border-violet-400"
+                      }`}
                     >
-                      {q.label}
+                      <span>{q.label}</span>
+                      {q.badge && (
+                        <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-200 font-semibold">
+                          {q.badge}
+                        </span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -924,7 +1232,7 @@ export function CanvaStudio() {
                 <textarea
                   value={promptBox}
                   onChange={(e) => setPromptBox(e.target.value)}
-                  rows={6}
+                  rows={5}
                   placeholder="Describe your video or paste your script (English or Telugu)..."
                   className="studio-input text-xs sm:text-sm leading-relaxed"
                 />
@@ -933,9 +1241,11 @@ export function CanvaStudio() {
                   <label className="space-y-1 text-slate-400">
                     <span>Style</span>
                     <select value={style} onChange={(e) => setStyle(e.target.value as VisualStyle)} className="studio-input text-xs py-1.5">
-                      <option value="photorealistic">Realistic 35mm</option>
+                      <option value="3d_blocky">3D Blocky</option>
+                      <option value="2d_action">2D Action</option>
                       <option value="3d_cartoon">3D Cartoon</option>
-                      <option value="anime_cinematic">Anime Film</option>
+                      <option value="photorealistic">Realistic</option>
+                      <option value="anime_cinematic">Anime</option>
                       <option value="2d_storybook">Storybook</option>
                     </select>
                   </label>
@@ -1018,8 +1328,10 @@ export function CanvaStudio() {
                       </select>
                     </label>
                     <label className="block space-y-1 text-slate-400">
-                      <span>Weather / Effect</span>
+                      <span>Effect / Mood</span>
                       <select value={activeScene.fx} onChange={(e) => updateActive({ fx: e.target.value as FxType })} className="studio-input text-xs py-1.5">
+                        <option value="speedlines">Anime Speed Lines</option>
+                        <option value="freeze">Silence Freeze (Ripples)</option>
                         <option value="sunbeams">Golden Sunbeams</option>
                         <option value="rain">Rain Showers</option>
                         <option value="fireflies">Warm Bokeh / Fireflies</option>
@@ -1033,6 +1345,16 @@ export function CanvaStudio() {
                         {Object.entries(GRADES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                       </select>
                     </label>
+                    {aspect === "9:16" && (
+                      <button
+                        type="button"
+                        onClick={() => setBlurFrame((v) => !v)}
+                        className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition ${blurFrame ? "bg-violet-600/30 border-violet-400 text-white" : "bg-[#111530] border-[#2c3364] text-slate-400"}`}
+                      >
+                        <span>9:16 Blur-Frame Layout</span>
+                        <span>{blurFrame ? "ON" : "OFF"}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={async () => {
@@ -1040,7 +1362,7 @@ export function CanvaStudio() {
                       }}
                       className="studio-btn-secondary w-full text-xs py-2"
                     >
-                      <Copy className="w-3.5 h-3.5" /> Copy AI Prompt
+                      <Copy className="w-3.5 h-3.5" /> Copy AI Video Prompt
                     </button>
                   </div>
                 )}
@@ -1048,19 +1370,58 @@ export function CanvaStudio() {
             )}
 
             {leftTab === "text" && activeScene && (
-              <div className="space-y-3.5">
-                <h2 className="text-sm font-bold text-white">Captions &amp; Text</h2>
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-white">Captions &amp; Hook</h2>
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  {(["cinema", "bold", "minimal", "none"] as CaptionStyle[]).map((cs) => (
+                  {(
+                    [
+                      ["word_pop", "Word Pop"],
+                      ["action_hook", "Action Hook"],
+                      ["cinema", "Cinema"],
+                      ["bold", "Reels Pop"],
+                      ["minimal", "Minimal"],
+                      ["none", "None"],
+                    ] as Array<[CaptionStyle, string]>
+                  ).map(([cs, label]) => (
                     <button
                       key={cs}
                       type="button"
                       onClick={() => setCaptionStyle(cs)}
-                      className={`py-2 rounded-xl border capitalize transition ${captionStyle === cs ? "bg-violet-600/35 border-violet-400 text-white" : "bg-[#111530] border-[#2c3364] text-slate-300"}`}
+                      className={`py-1.5 rounded-xl border transition ${captionStyle === cs ? "bg-violet-600/35 border-violet-400 text-white font-semibold" : "bg-[#111530] border-[#2c3364] text-slate-300"}`}
                     >
-                      {cs === "bold" ? "Reels Pop" : cs}
+                      {label}
                     </button>
                   ))}
+                </div>
+                <label className="block space-y-1 text-xs text-slate-400">
+                  <span>Top Hook Title (optional)</span>
+                  <input value={hookTitle} onChange={(e) => setHookTitle(e.target.value)} placeholder="e.g. NOBODY EVER TOUCHED HER" className="studio-input text-xs" />
+                </label>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="space-y-1 text-slate-400">
+                    <span>End Big Text</span>
+                    <input value={endCardTop} onChange={(e) => setEndCardTop(e.target.value)} placeholder="PART 2" className="studio-input text-xs" />
+                  </label>
+                  <label className="space-y-1 text-slate-400">
+                    <span>End Subtitle</span>
+                    <input value={endCardBottom} onChange={(e) => setEndCardBottom(e.target.value)} placeholder="COMING SOON" className="studio-input text-xs" />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => updateActive({ showCounter: !activeScene.showCounter })}
+                    className={`py-1.5 px-2 rounded-xl border transition ${activeScene.showCounter ? "bg-amber-500/20 border-amber-400 text-amber-200 font-semibold" : "bg-[#111530] border-[#2c3364] text-slate-400"}`}
+                  >
+                    Counter: {activeScene.showCounter ? "ON" : "OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateActive({ isEndCard: !activeScene.isEndCard })}
+                    className={`py-1.5 px-2 rounded-xl border transition ${activeScene.isEndCard ? "bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-200 font-semibold" : "bg-[#111530] border-[#2c3364] text-slate-400"}`}
+                  >
+                    End Card: {activeScene.isEndCard ? "ON" : "OFF"}
+                  </button>
                 </div>
                 <label className="block space-y-1 text-xs text-slate-400">
                   <span>Speaker Label</span>
@@ -1068,7 +1429,7 @@ export function CanvaStudio() {
                 </label>
                 <label className="block space-y-1 text-xs text-slate-400">
                   <span>Scene Caption / Voice Line</span>
-                  <textarea rows={4} value={activeScene.text} onChange={(e) => updateActive({ text: e.target.value })} className="studio-input text-sm" />
+                  <textarea rows={3} value={activeScene.text} onChange={(e) => updateActive({ text: e.target.value })} className="studio-input text-sm" />
                 </label>
                 <label className="block space-y-1 text-xs text-slate-400">
                   <span>Scene Length: {activeScene.durationSec}s</span>

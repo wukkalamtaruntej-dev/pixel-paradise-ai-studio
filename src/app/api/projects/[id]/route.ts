@@ -30,7 +30,7 @@ export async function PATCH(
   if (typeof body.description === "string") project.description = body.description.trim();
   if (body.aspectRatio === "16:9" || body.aspectRatio === "9:16") project.aspectRatio = body.aspectRatio;
   if (["english", "telugu", "english_telugu"].includes(body.language)) project.language = body.language;
-  if (["photorealistic", "3d_cartoon", "2d_storybook", "anime_cinematic"].includes(body.visualStyle)) {
+  if (["photorealistic", "3d_cartoon", "3d_blocky", "2d_action", "2d_storybook", "anime_cinematic"].includes(body.visualStyle)) {
     project.visualStyle = body.visualStyle;
   }
   if (Array.isArray(body.characterIds)) project.characterIds = body.characterIds;

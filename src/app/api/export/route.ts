@@ -39,6 +39,7 @@ export async function POST(req: Request) {
     aspectRatio: project.aspectRatio,
     includeFades: parsed.data.includeFades,
     allowStillFallback: parsed.data.allowStillFallback,
+    shorts: parsed.data.shorts,
     progress: 0,
     createdAt: now,
     updatedAt: now,
