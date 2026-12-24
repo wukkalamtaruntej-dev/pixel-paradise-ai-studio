@@ -628,8 +628,19 @@ export function CanvaStudio() {
     if (soundOn && ambientDestRef.current) {
       ambientDestRef.current.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
     }
-    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
-    const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 }) : new MediaRecorder(stream);
+    const preferredMimes = [
+      { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4", type: "video/mp4" },
+      { mime: "video/mp4", ext: "mp4", type: "video/mp4" },
+      { mime: "video/webm;codecs=vp9,opus", ext: "webm", type: "video/webm" },
+      { mime: "video/webm;codecs=vp8,opus", ext: "webm", type: "video/webm" },
+      { mime: "video/webm", ext: "webm", type: "video/webm" },
+    ];
+    const picked = preferredMimes.find((m) => MediaRecorder.isTypeSupported(m.mime));
+    const rec = picked
+      ? new MediaRecorder(stream, { mimeType: picked.mime, videoBitsPerSecond: 4000000 })
+      : new MediaRecorder(stream);
+    const outExt = picked?.ext || "webm";
+    const outType = picked?.type || "video/webm";
     const chunks: BlobPart[] = [];
     rec.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
     rec.onstop = () => {
@@ -637,12 +648,12 @@ export function CanvaStudio() {
       setIsPlaying(false);
       setAmbient(false);
       setExportPct(100);
-      const blob = new Blob(chunks, { type: "video/webm" });
+      const blob = new Blob(chunks, { type: outType });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${(title || "pixel-paradise-video").toLowerCase().replace(/\s+/g, "-")}.webm`;
+      a.download = `${(title || "pixel-paradise-video").toLowerCase().replace(/\s+/g, "-")}.${outExt}`;
       a.click();
-      showToast("🎉 Video downloaded! Share it anywhere.");
+      showToast(`🎉 Video downloaded as .${outExt}!`);
     };
 
     rec.start(200);
@@ -661,15 +672,18 @@ export function CanvaStudio() {
   const handleServerMp4 = async () => {
     if (exporting) return;
     setExporting(true);
-    setExportPct(10);
-    setExportText("Rendering HD MP4 with FFmpeg...");
+    setExportPct(5);
+    setExportText("Preparing scenes for MP4...");
     try {
       const pRes = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, aspectRatio: aspect, visualStyle: style, language }),
       });
+      if (!pRes.ok) throw new Error("Could not create export project");
       const pData = await pRes.json();
+      const projectId = pData.project.id as string;
+
       const scenePayload = scenes.map((sc, i) => ({
         id: `exp-sc-${i}`,
         position: i,
@@ -690,21 +704,38 @@ export function CanvaStudio() {
       await fetch("/api/scenes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: pData.project.id, action: "replace_all", scenes: scenePayload }),
+        body: JSON.stringify({ projectId, action: "replace_all", scenes: scenePayload }),
       });
+
+      // Upload any user-added photos or MP4/WebM clips so FFmpeg includes them
+      for (let i = 0; i < scenes.length; i++) {
+        const sc = scenes[i];
+        if (!sc.customFile) continue;
+        setExportText(`Uploading Scene ${i + 1} media...`);
+        const fd = new FormData();
+        fd.append("file", sc.customFile);
+        fd.append("projectId", projectId);
+        fd.append("sceneId", `exp-sc-${i}`);
+        const endpoint = sc.customType === "video" ? "/api/videos/upload" : "/api/images/upload";
+        const upRes = await fetch(endpoint, { method: "POST", body: fd });
+        if (!upRes.ok) throw new Error(`Failed uploading media for Scene ${i + 1}`);
+      }
+
+      setExportPct(15);
+      setExportText("Rendering HD MP4 with FFmpeg...");
       const eRes = await fetch("/api/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: pData.project.id, resolution: "720p", includeFades: true, allowStillFallback: true }),
+        body: JSON.stringify({ projectId, resolution: "720p", includeFades: true, allowStillFallback: true }),
       });
       const eData = await eRes.json();
       if (!eRes.ok) throw new Error(eData.error || "MP4 export failed");
 
       const jobId = eData.job.id;
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 1500));
         const st = await (await fetch(`/api/export/${jobId}`)).json();
-        setExportPct(st.job.progress || 20);
+        setExportPct(Math.max(15, st.job.progress || 20));
         if (st.job.status === "completed" && st.job.outputUrl) {
           const a = document.createElement("a");
           a.href = st.job.outputUrl;
@@ -715,9 +746,9 @@ export function CanvaStudio() {
         }
         if (st.job.status === "failed") throw new Error(st.job.errorMessage || "Export failed");
       }
-      throw new Error("MP4 render timed out — try Quick Video Download.");
+      throw new Error("MP4 render timed out — switching to browser export.");
     } catch {
-      showToast("Switching to instant browser download...");
+      showToast("Switching to instant browser export...");
       setExporting(false);
       void handleDownloadVideo();
       return;
@@ -725,8 +756,6 @@ export function CanvaStudio() {
       setExporting(false);
     }
   };
-
-  const hasCustomMedia = scenes.some((s) => Boolean(s.customFile));
 
   return (
     <div className="min-h-screen sm:h-screen sm:overflow-hidden flex flex-col text-slate-100">
@@ -803,11 +832,11 @@ export function CanvaStudio() {
           <button
             type="button"
             disabled={exporting}
-            onClick={() => (hasCustomMedia ? void handleDownloadVideo() : void handleServerMp4())}
+            onClick={() => void handleServerMp4()}
             className="studio-btn-primary py-1.5 px-3.5 text-xs whitespace-nowrap"
           >
             {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-            {exporting ? `${exportPct}%` : "Download Video"}
+            {exporting ? `${exportPct}%` : "Download MP4"}
           </button>
         </div>
       </header>
