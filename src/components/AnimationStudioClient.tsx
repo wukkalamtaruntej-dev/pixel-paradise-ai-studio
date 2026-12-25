@@ -54,6 +54,8 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
   const [saving, setSaving] = useState(false);
   const [showPrompts, setShowPrompts] = useState(false);
   const [showStages, setShowStages] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
+  const [genBusy, setGenBusy] = useState<string | null>(null);
   const [editingChar, setEditingChar] = useState<ProjectCharacter | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState("");
@@ -290,12 +292,70 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     flash(`Uploaded ${file.name}`);
   };
 
+  const generateSceneAsset = async (kind: "image" | "video") => {
+    if (!project || !activeScene) return;
+    setGenBusy(kind);
+    try {
+      const endpoint = kind === "image" ? "/api/images" : "/api/videos";
+      const body =
+        kind === "image"
+          ? {
+              projectId: project.id,
+              sceneId: activeScene.id,
+              prompt: activeScene.imagePrompt || activeScene.description,
+              expression: activeScene.expression || "friendly",
+              variations: 1,
+              characterIds: activeScene.characterIds || [],
+            }
+          : {
+              projectId: project.id,
+              sceneId: activeScene.id,
+              prompt: activeScene.animationPrompt || activeScene.description,
+              durationSec: [3, 5, 8, 10].includes(Math.round(activeScene.durationSec))
+                ? Math.round(activeScene.durationSec)
+                : 5,
+              useSceneImage: Boolean(activeScene.imageUrl),
+            };
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (res.status === 503 && data.status === "needs_configuration") {
+        flash(`Needs config: set ${(data.envVars || []).join(" & ")} in Settings/Render.`);
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || `Failed to generate ${kind}.`);
+      if (data.project) setProject(data.project);
+      flash(kind === "image" ? "Generated 3D scene frame!" : `Submitted 3D video job (${data.job?.id})!`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Generation failed.");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
   const handleExportMp4 = async () => {
     if (!project || exporting || !scenes.length) return;
+    const isGenerativeMode =
+      project.animationMode === "3d_cinematic" || project.animationMode === "realistic_explainer";
+    if (isGenerativeMode) {
+      const missingScenes = scenes
+        .map((sc, i) => (!sc.imageUrl && !sc.videoUrl && !sc.lipsyncVideoUrl ? i + 1 : null))
+        .filter((n): n is number => n !== null);
+      if (missingScenes.length) {
+        flash(
+          `Cannot export 3D MP4 yet: scene(s) ${missingScenes.join(", ")} have no generated or uploaded 3D frame/clip. Configure IMAGE_API_KEY/VIDEO_API_KEY, upload media, or switch to 2D Animation mode.`
+        );
+        return;
+      }
+    }
+
     setExporting(true);
     setExportUrl(null);
     setExportPct(5);
-    setExportMsg("Rendering 2D animated scene snapshots...");
+    setExportMsg(isGenerativeMode ? "Preparing real scene media..." : "Rendering 2D animated scene snapshots...");
     try {
       // Save latest edits first
       await fetch("/api/scenes", {
@@ -309,36 +369,40 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         }),
       });
 
-      // Render each 2D rigged scene (without burned subtitles — FFmpeg libass burns crisp subtitles!)
-      const off = document.createElement("canvas");
-      off.width = dims.w;
-      off.height = dims.h;
-      const octx = off.getContext("2d");
-      if (octx) {
-        for (let i = 0; i < scenes.length; i++) {
-          const sc = scenes[i];
-          if (sc.videoUrl || sc.lipsyncVideoUrl) continue; // preserve real uploaded/generated video clips!
-          render2DRiggedFrame({
-            ctx: octx,
-            w: off.width,
-            h: off.height,
-            scene: sc,
-            characters,
-            progress: 0.45,
-            clock: 1.2 + i * 0.4,
-            isPlaying: true,
-            captionStyle: "none",
-          });
-          const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
-          if (blob) {
-            const fd = new FormData();
-            fd.append("file", new File([blob], `scene-${i + 1}.png`, { type: "image/png" }));
-            fd.append("projectId", project.id);
-            fd.append("sceneId", sc.id);
-            await fetch("/api/images/upload", { method: "POST", body: fd });
+      // Only render 2D rigged canvas snapshots for 2D Animation projects
+      if (!isGenerativeMode) {
+        const off = document.createElement("canvas");
+        off.width = dims.w;
+        off.height = dims.h;
+        const octx = off.getContext("2d");
+        if (octx) {
+          for (let i = 0; i < scenes.length; i++) {
+            const sc = scenes[i];
+            if (sc.videoUrl || sc.lipsyncVideoUrl) continue; // preserve real uploaded/generated video clips!
+            render2DRiggedFrame({
+              ctx: octx,
+              w: off.width,
+              h: off.height,
+              scene: sc,
+              characters,
+              progress: 0.45,
+              clock: 1.2 + i * 0.4,
+              isPlaying: true,
+              captionStyle: "none",
+            });
+            const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
+            if (blob) {
+              const fd = new FormData();
+              fd.append("file", new File([blob], `scene-${i + 1}.png`, { type: "image/png" }));
+              fd.append("projectId", project.id);
+              fd.append("sceneId", sc.id);
+              await fetch("/api/images/upload", { method: "POST", body: fd });
+            }
+            setExportPct(Math.round(5 + ((i + 1) / scenes.length) * 20));
           }
-          setExportPct(Math.round(5 + ((i + 1) / scenes.length) * 20));
         }
+      } else {
+        setExportPct(25);
       }
 
       setExportMsg("Encoding real H.264 + AAC MP4 via FFmpeg...");
@@ -418,6 +482,13 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            onClick={() => setShowPlan((v) => !v)}
+            className="studio-btn-secondary py-1.5 px-2.5 text-xs hidden sm:inline-flex"
+          >
+            Plan &amp; QC
+          </button>
+          <button
+            type="button"
             onClick={() => setShowStages((v) => !v)}
             className="studio-btn-secondary py-1.5 px-2.5 text-xs hidden sm:inline-flex"
           >
@@ -453,7 +524,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             <p className="text-xs text-slate-300 leading-relaxed">{project.script?.summary || project.description}</p>
             <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
               <span className="px-2 py-0.5 rounded bg-[#161c40] text-violet-200">{aspect}</span>
-              <span className="px-2 py-0.5 rounded bg-[#161c40] text-cyan-200">{project.visualStyle.replace(/_/g, " ")}</span>
+              <span className="px-2 py-0.5 rounded bg-[#161c40] text-cyan-200">{(project.visualDirection?.directionKey || project.visualStyle).replace(/_/g, " ")}</span>
               <span className="px-2 py-0.5 rounded bg-[#161c40] text-amber-200">{project.language}</span>
             </div>
           </div>
@@ -515,14 +586,99 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         <section className="flex-1 min-w-0 flex flex-col justify-between p-3 sm:p-4 gap-3 overflow-hidden">
           <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[260px] relative">
             <div className="relative rounded-2xl overflow-hidden border border-[#2f376c] bg-[#050814] shadow-2xl">
-              <canvas
-                ref={canvasRef}
-                width={dims.w}
-                height={dims.h}
-                onClick={togglePlay}
-                className="block max-w-full max-h-[54vh] cursor-pointer"
-                style={{ aspectRatio: aspect === "9:16" ? "9 / 16" : aspect === "1:1" ? "1 / 1" : "16 / 9" }}
-              />
+              {(project.animationMode === "3d_cinematic" || project.animationMode === "realistic_explainer") &&
+              activeScene &&
+              !activeScene.videoUrl &&
+              !activeScene.lipsyncVideoUrl &&
+              !activeScene.imageUrl ? (
+                <div
+                  className="p-5 sm:p-6 flex flex-col justify-between gap-4 max-h-[54vh] overflow-y-auto"
+                  style={{
+                    width: aspect === "9:16" ? "min(340px, 82vw)" : aspect === "1:1" ? "min(420px, 88vw)" : "min(640px, 92vw)",
+                    background: `linear-gradient(145deg, ${project.visualDirection?.colorPalette?.[0] || "#0b132b"} 0%, #090d24 65%, ${project.visualDirection?.colorPalette?.[1] || "#1e1b4b"} 100%)`,
+                  }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 border border-white/15">
+                      {project.visualDirection?.animationMode || "3D"} Shot Plan • {activeScene.shotType || "cinematic shot"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(project.visualDirection?.colorPalette || []).slice(0, 5).map((hex) => (
+                        <span key={hex} className="w-3.5 h-3.5 rounded-full border border-white/30" style={{ background: hex }} title={hex} />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-base sm:text-lg font-extrabold text-white">{activeScene.title}</h3>
+                    <p className="text-xs text-slate-200 leading-relaxed">{activeScene.action || activeScene.description}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
+                      <div className="rounded-lg bg-black/35 border border-white/10 p-2">
+                        <span className="text-slate-400 block">Camera Direction</span>
+                        <span className="text-white">{activeScene.cameraDirection}</span>
+                      </div>
+                      <div className="rounded-lg bg-black/35 border border-white/10 p-2">
+                        <span className="text-slate-400 block">Lighting</span>
+                        <span className="text-white">{activeScene.lighting || project.visualDirection?.lighting}</span>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-black/35 border border-white/10 p-2 text-[11px]">
+                      <span className="text-slate-400 block">Environment</span>
+                      <span className="text-slate-100">{activeScene.background}</span>
+                    </div>
+                    {activeScene.continuityNotes && (
+                      <div className="text-[10px] text-emerald-200/90 bg-emerald-950/40 border border-emerald-500/25 rounded-lg px-2.5 py-1.5">
+                        Continuity: {activeScene.continuityNotes}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-amber-200/90 bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+                      Real 3D rendering requires IMAGE_API_KEY / VIDEO_API_KEY or a ComfyUI GPU endpoint (Render free tier has no GPU). Use the buttons below once configured or upload your own clip.
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void generateSceneAsset("image")}
+                      className="studio-btn-secondary py-1.5 px-3 text-xs"
+                    >
+                      {genBusy === "image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                      Generate 3D Frame
+                    </button>
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void generateSceneAsset("video")}
+                      className="studio-btn-primary py-1.5 px-3 text-xs"
+                    >
+                      {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                      Generate 3D Clip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(activeScene.animationPrompt || activeScene.imagePrompt || "");
+                          flash("Copied 3D shot prompt!");
+                        } catch {
+                          flash("Prompt ready");
+                        }
+                      }}
+                      className="studio-btn-secondary py-1.5 px-3 text-xs"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Copy Prompt
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <canvas
+                  ref={canvasRef}
+                  width={dims.w}
+                  height={dims.h}
+                  onClick={togglePlay}
+                  className="block max-w-full max-h-[54vh] cursor-pointer"
+                  style={{ aspectRatio: aspect === "9:16" ? "9 / 16" : aspect === "1:1" ? "1 / 1" : "16 / 9" }}
+                />
+              )}
               {exporting && (
                 <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-white p-4">
                   <Loader2 className="w-7 h-7 animate-spin text-fuchsia-400" />
@@ -837,6 +993,110 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Production Plan & QC Modal */}
+      {showPlan && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="studio-card rounded-2xl p-5 max-w-3xl w-full max-h-[85vh] overflow-y-auto space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm">
+                Production Plan &amp; Quality Control ({project.productionPlanSource === "llm" ? "AI LLM Plan" : "Dynamic Local Plan"})
+              </h3>
+              <button type="button" onClick={() => setShowPlan(false)}><X className="w-4 h-4 text-slate-400" /></button>
+            </div>
+
+            {project.visualDirection && (
+              <div className="rounded-xl border border-violet-500/30 bg-[#0b0f26] p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-violet-200 uppercase tracking-wider text-[10px]">
+                    Visual Direction • {project.visualDirection.animationMode} • {project.visualDirection.domain.replace(/_/g, " ")}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {project.visualDirection.colorPalette.map((hex) => (
+                      <span key={hex} className="w-4 h-4 rounded-full border border-white/25" style={{ background: hex }} title={hex} />
+                    ))}
+                  </div>
+                </div>
+                <p className="text-slate-200 leading-relaxed">{project.visualDirection.style}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px]">
+                  <div><span className="text-slate-400 block">Lighting</span><span className="text-white">{project.visualDirection.lighting}</span></div>
+                  <div><span className="text-slate-400 block">Materials</span><span className="text-white">{project.visualDirection.materialDirection}</span></div>
+                  <div><span className="text-slate-400 block">Atmosphere</span><span className="text-white">{project.visualDirection.atmosphere}</span></div>
+                </div>
+              </div>
+            )}
+
+            {project.environments && project.environments.length > 0 && (
+              <div className="space-y-2">
+                <div className="font-bold text-slate-300 uppercase tracking-wider text-[10px]">Custom Environments ({project.environments.length})</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {project.environments.map((env) => (
+                    <div key={env.id} className="rounded-xl border border-[#282f5c] bg-[#0b0f26] p-3 space-y-1">
+                      <div className="font-bold text-cyan-200">{env.name}</div>
+                      <p className="text-[11px] text-slate-300">{env.description}</p>
+                      <div className="text-[10px] text-slate-400">{env.timeOfDay} • {env.weather}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="font-bold text-slate-300 uppercase tracking-wider text-[10px]">
+                Project-Scoped Characters ({characters.length}) {project.useExistingCharacters ? "• Reused by request" : "• Unique to this project"}
+              </div>
+              {characters.length === 0 ? (
+                <div className="rounded-xl border border-[#282f5c] bg-[#0b0f26] p-3 text-slate-400">
+                  No on-screen characters designed — pure visual/scientific storytelling.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {characters.map((ch) => (
+                    <div key={ch.id} className="rounded-xl border border-[#282f5c] bg-[#0b0f26] p-3 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ background: ch.primaryColor || "#8b5cf6" }} />
+                          {ch.name}
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-500">seed:{ch.seed ?? "auto"}</span>
+                      </div>
+                      <div className="text-[10px] text-violet-300">{ch.species} {ch.ageHint ? `• ${ch.ageHint}` : ""}</div>
+                      <p className="text-[11px] text-slate-300">{ch.appearance}</p>
+                      {ch.distinguishingFeatures && (
+                        <div className="text-[10px] text-amber-200/90">Distinctive: {ch.distinguishingFeatures}</div>
+                      )}
+                      {ch.movementDirection && (
+                        <div className="text-[10px] text-slate-400">Movement: {ch.movementDirection}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {project.qcReport && (
+              <div className="space-y-2">
+                <div className="font-bold text-slate-300 uppercase tracking-wider text-[10px]">
+                  Quality Control Report • Overall: {project.qcReport.overall.toUpperCase()}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {project.qcReport.checks.map((ck) => (
+                    <div key={ck.key} className="rounded-xl border border-[#282f5c] bg-[#0b0f26] p-2.5 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-white">{ck.label}</span>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${ck.status === "pass" ? "bg-emerald-500/20 text-emerald-300" : ck.status === "fail" ? "bg-rose-500/20 text-rose-300" : "bg-amber-500/20 text-amber-200"}`}>
+                          {ck.status}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400">{ck.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

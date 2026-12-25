@@ -27,8 +27,21 @@ export async function POST(req: Request) {
       }
     }
 
+    // Build provider prompt directly from the project's dynamic production plan (NOT a hardcoded generic string!)
+    const vd = project.visualDirection;
+    const env = project.environments?.find((e) => e.id === scene.environmentId);
+    const fullPrompt = [
+      parsed.data.prompt?.trim() || scene.animationPrompt || scene.description,
+      vd ? `Style: ${vd.style}. Lighting: ${vd.lighting}. Materials: ${vd.materialDirection}.` : "",
+      env ? `Environment: ${env.name} (${env.atmosphere}).` : "",
+      scene.shotType ? `Shot: ${scene.shotType}. Camera: ${scene.cameraDirection}.` : `Camera: ${scene.cameraDirection}.`,
+      scene.continuityNotes ? `Continuity: ${scene.continuityNotes}` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
     const sub = await submitVideoJob({
-      prompt: `${parsed.data.prompt}. Camera: ${scene.cameraDirection}.`,
+      prompt: fullPrompt,
       imageDataUrl,
       durationSec: parsed.data.durationSec,
       aspectRatio: project.aspectRatio,
@@ -50,7 +63,16 @@ export async function POST(req: Request) {
     };
     db.mediaJobs.unshift(job);
     writeDb(db);
-    return NextResponse.json({ job }, { status: 202 });
+    return NextResponse.json(
+      {
+        job,
+        promptUsed: fullPrompt,
+        consistencyNote: imageDataUrl
+          ? "Using scene image conditioning for stronger visual consistency."
+          : "Text-to-video without a conditioning image: exact character consistency across shots cannot be guaranteed.",
+      },
+      { status: 202 }
+    );
   } catch (err) {
     if (err instanceof NeedsConfigurationError) {
       return NextResponse.json(

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { buildSceneImagePrompt } from "@/lib/prompts";
 import { generateSceneImages } from "@/lib/providers/image";
 import { NeedsConfigurationError } from "@/lib/providers/llm";
 import { imageGenerateSchema } from "@/lib/schemas";
@@ -18,22 +17,40 @@ export async function POST(req: Request) {
     const scene = project?.scenes.find((s) => s.id === parsed.data.sceneId);
     if (!project || !scene) return NextResponse.json({ error: "Project or scene not found." }, { status: 404 });
 
-    const chars = db.characters.filter((c) => parsed.data.characterIds.includes(c.id));
+    // Strictly use THIS project's own character design records (never leak unrelated global characters!)
+    const projectChars = project.projectCharacters || [];
+    const targetIds = parsed.data.characterIds.length ? parsed.data.characterIds : scene.characterIds;
+    const chars = projectChars.filter((c) => targetIds.includes(c.id) && c.archetype !== "narrator");
     const refPaths = chars
       .map((c) => resolveAssetUrlToLocalPath(c.referenceImageUrl))
       .filter((p): p is string => Boolean(p));
 
-    const built = buildSceneImagePrompt({
-      scene,
-      characters: chars,
-      visualStyle: project.visualStyle,
-      expression: parsed.data.expression,
-      userPrompt: parsed.data.prompt,
-    });
+    const env = project.environments?.find((e) => e.id === scene.environmentId);
+    const vd = project.visualDirection;
+
+    const charBlock = chars.length
+      ? chars.map((c) => `${c.name}: ${c.appearance} (consistency=${c.consistencyReference || c.seed || c.id})`).join(" | ")
+      : "";
+
+    // Build prompt directly from the project's dynamic production plan (no hardcoded generic fallback!)
+    const promptParts = [
+      parsed.data.prompt?.trim() || scene.imagePrompt || scene.description,
+      vd ? `Visual direction: ${vd.style}. Palette: ${vd.colorPalette.join(", ")}. Materials: ${vd.materialDirection}. Lighting: ${vd.lighting}. Atmosphere: ${vd.atmosphere}.` : "",
+      env ? `Environment: ${env.name} — ${env.description}.` : "",
+      charBlock ? `Characters (keep exact project consistency): ${charBlock}.` : "",
+      scene.shotType ? `Shot type: ${scene.shotType}. Camera: ${scene.cameraDirection}.` : "",
+      parsed.data.expression ? `Expression: ${parsed.data.expression}.` : "",
+      scene.continuityNotes ? `Continuity: ${scene.continuityNotes}` : "",
+    ].filter(Boolean);
+
+    const promptUsed = promptParts.join(" ");
+    const negativePrompt =
+      scene.negativePrompt ||
+      "flat 2D illustration, paper-cutout, static slideshow, inconsistent character, distorted face, extra limbs, random color changes, watermark";
 
     const result = await generateSceneImages({
-      prompt: built.prompt,
-      negativePrompt: built.negativePrompt,
+      prompt: promptUsed,
+      negativePrompt,
       aspectRatio: project.aspectRatio,
       variations: parsed.data.variations,
       referenceImagePaths: refPaths,
@@ -45,7 +62,7 @@ export async function POST(req: Request) {
       const ext = img.mimeType.includes("jpeg") ? ".jpg" : ".png";
       const saved = await saveUploadedFile({
         subdir: `scenes/${project.id}`,
-        originalName: `gen-${i}${ext}`,
+        originalName: `gen-${scene.id}-${i}${ext}`,
         buffer: img.buffer,
       });
       urls.push(saved.url);
@@ -53,7 +70,7 @@ export async function POST(req: Request) {
 
     scene.imageUrl = urls[0];
     scene.expression = parsed.data.expression;
-    scene.characterIds = parsed.data.characterIds;
+    scene.imagePrompt = promptUsed;
     project.updatedAt = new Date().toISOString();
     db.apiUsage.unshift({
       id: newId("use"),
@@ -67,7 +84,14 @@ export async function POST(req: Request) {
       createdAt: new Date().toISOString(),
     });
     writeDb(db);
-    return NextResponse.json({ urls, project, promptUsed: built.prompt });
+    return NextResponse.json({
+      urls,
+      project,
+      promptUsed,
+      consistencyNote: refPaths.length
+        ? `Conditioned on ${refPaths.length} project-scoped reference image(s).`
+        : "No reference image attached yet; exact pixel-level character consistency cannot be guaranteed by text prompts alone.",
+    });
   } catch (err) {
     if (err instanceof NeedsConfigurationError) {
       return NextResponse.json(

@@ -1,9 +1,57 @@
 export type LanguageCode = "english" | "telugu" | "english_telugu" | "other";
 export type AspectRatio = "16:9" | "9:16" | "1:1";
 export type CreationMode = "script" | "description" | "reference";
+export type AnimationMode = "2d" | "3d_cinematic" | "realistic_explainer";
+export type ThreeDDirection =
+  | "auto"
+  | "stylized_3d"
+  | "realistic_3d"
+  | "kids_3d"
+  | "adventure_3d"
+  | "fantasy_3d"
+  | "scientific_3d"
+  | "preschool_3d";
 export type AnimationEngine = "auto" | "2d_scripted" | "generative_ai" | "hybrid";
 export type QualityPreset = "standard" | "hd" | "cinema";
 export type ReferenceStrength = "low" | "medium" | "high";
+
+export interface ProjectVisualDirection {
+  animationMode: "2D" | "3D" | "Realistic";
+  style: string;
+  directionKey: ThreeDDirection | string;
+  domain: string;
+  colorPalette: string[];
+  lighting: string;
+  materialDirection: string;
+  atmosphere: string;
+  depthAndComposition: string;
+  creativeDirection?: string;
+}
+
+export interface ProjectEnvironment {
+  id: string;
+  name: string;
+  description: string;
+  architectureOrTerrain: string;
+  colorsAndMaterials: string;
+  weather: string;
+  timeOfDay: string;
+  lighting: string;
+  atmosphere: string;
+}
+
+export interface QualityControlCheck {
+  key: string;
+  label: string;
+  status: "pass" | "warning" | "fail";
+  detail: string;
+}
+
+export interface QualityControlReport {
+  checkedAt: string;
+  overall: "pass" | "warning" | "fail";
+  checks: QualityControlCheck[];
+}
 
 export type VisualStyle =
   | "auto"
@@ -64,18 +112,35 @@ export type CharacterArchetype =
   | "human_student"
   | "human_scientist"
   | "human_presenter"
+  | "human_astronaut"
+  | "human_historical"
   | "talking_tree"
   | "animal_lion"
   | "animal_bird"
   | "animal_rabbit"
   | "animal_elephant"
+  | "animal_dinosaur"
+  | "insect"
+  | "robot"
+  | "fantasy_creature"
+  | "microscopic_organism"
   | "talking_object"
+  | "original_fictional"
   | "narrator";
 
 export interface ProjectCharacter {
   id: string;
   name: string;
+  narrativeRole?: string;
   species: string;
+  ageHint?: string;
+  proportions?: string;
+  facialStructure?: string;
+  eyes?: string;
+  hairOrSurface?: string;
+  distinguishingFeatures?: string;
+  movementDirection?: string;
+  consistencyReference?: string;
   archetype: CharacterArchetype;
   description: string;
   appearance: string;
@@ -232,6 +297,9 @@ export interface Scene {
   narration?: string;
   subtitleText?: string;
   lighting?: string;
+  environmentId?: string;
+  shotType?: string;
+  continuityNotes?: string;
   transition?: "cut" | "fade" | "slide";
   engine?: "2d_scripted" | "generative_ai" | "hybrid";
   diagramInstructions?: DiagramInstruction[];
@@ -338,6 +406,15 @@ export interface Project {
   aspectRatio: AspectRatio;
   visualStyle: VisualStyle;
   creationMode?: CreationMode;
+  animationMode?: AnimationMode;
+  threeDDirection?: ThreeDDirection;
+  creativeDirection?: string;
+  visualDirection?: ProjectVisualDirection;
+  environments?: ProjectEnvironment[];
+  useExistingCharacters?: boolean;
+  sourceCharacterProjectId?: string;
+  productionPlanSource?: "llm" | "local_dynamic";
+  qcReport?: QualityControlReport;
   engine?: AnimationEngine;
   quality?: QualityPreset;
   captionStyle?: CaptionStyle;

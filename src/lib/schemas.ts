@@ -46,9 +46,26 @@ export const createProjectSchema = z.object({
   characterIds: z.array(z.string()).optional().default([]),
 });
 
+export const animationModeEnum = z.enum(["2d", "3d_cinematic", "realistic_explainer"]);
+export const threeDDirectionEnum = z.enum([
+  "auto",
+  "stylized_3d",
+  "realistic_3d",
+  "kids_3d",
+  "adventure_3d",
+  "fantasy_3d",
+  "scientific_3d",
+  "preschool_3d",
+]);
+
 export const createAnimationProjectSchema = z.object({
   mode: z.enum(["script", "description", "reference"]).default("script"),
   input: z.string().trim().min(5, "Please enter a script or description.").max(20000),
+  animationMode: animationModeEnum.default("3d_cinematic"),
+  threeDDirection: threeDDirectionEnum.default("auto"),
+  creativeDirection: z.string().trim().max(500).optional().default(""),
+  useExistingCharacters: z.boolean().default(false),
+  sourceCharacterProjectId: z.string().optional(),
   visualStyle: visualStyleEnum.default("auto"),
   customStyleNote: z.string().trim().max(300).optional().default(""),
   language: languageEnum.default("english"),

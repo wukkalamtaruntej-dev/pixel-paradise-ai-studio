@@ -77,6 +77,8 @@ export async function POST(req: Request) {
   }
   project.scenes.forEach((s, i) => { s.position = i; });
   if (parsed.data.script) project.script = parsed.data.script;
+  const { runProductionQC } = await import("@/lib/productionPlanner");
+  project.qcReport = runProductionQC(project);
   project.updatedAt = new Date().toISOString();
   writeDb(db);
   return NextResponse.json({ project });

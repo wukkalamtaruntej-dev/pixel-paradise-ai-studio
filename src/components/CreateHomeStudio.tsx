@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,47 +20,132 @@ import {
 import { AppShell } from "./AppShell";
 import type {
   AnimationEngine,
+  AnimationMode,
   AspectRatio,
   CaptionStyle,
   CreationMode,
   LanguageCode,
   PipelineStage,
+  Project,
   QualityPreset,
   ReferenceFollowOptions,
   ReferenceStrength,
   ReferenceVideoInfo,
+  ThreeDDirection,
   VisualStyle,
 } from "@/types/studio";
 
-const STYLE_OPTIONS: Array<{ value: VisualStyle; label: string }> = [
-  { value: "auto", label: "Auto-detect Style" },
-  { value: "2d_educational", label: "2D Educational Cartoon" },
-  { value: "2d_explainer", label: "2D Explainer Animation" },
-  { value: "2d_storytelling", label: "2D Character Storytelling" },
-  { value: "2d_funny", label: "2D Funny Cartoon" },
-  { value: "2d_flat", label: "2D Flat Illustration" },
-  { value: "3d_kids", label: "3D Children's Cartoon" },
-  { value: "3d_animal", label: "3D Animal Adventure" },
-  { value: "stickman", label: "Stickman Animation" },
-  { value: "whiteboard", label: "Whiteboard Animation" },
-  { value: "infographic", label: "Infographic Animation" },
-  { value: "diagram", label: "Animated Educational Diagram" },
-  { value: "storybook", label: "Storybook Animation" },
-  { value: "cinematic", label: "Cinematic Animation" },
-  { value: "custom", label: "Custom Style" },
+const THREE_D_OPTIONS: Array<{ value: ThreeDDirection; label: string }> = [
+  { value: "auto", label: "Auto" },
+  { value: "stylized_3d", label: "Stylized 3D" },
+  { value: "realistic_3d", label: "Realistic 3D" },
+  { value: "kids_3d", label: "Children's 3D" },
+  { value: "adventure_3d", label: "Adventure 3D" },
+  { value: "fantasy_3d", label: "Fantasy 3D" },
+  { value: "scientific_3d", label: "Scientific 3D" },
+  { value: "preschool_3d", label: "Preschool 3D" },
 ];
 
 const EXAMPLES: Array<{
   label: string;
   mode: CreationMode;
+  animMode: AnimationMode;
+  direction: ThreeDDirection;
+  creative?: string;
   style: VisualStyle;
   lang: LanguageCode;
   aspect: AspectRatio;
   text: string;
 }> = [
   {
-    label: "Secret Life of Trees",
+    label: "Space Documentary",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "realistic_3d",
+    creative: "Dramatic space documentary with orbital lighting",
+    style: "auto",
+    lang: "english",
+    aspect: "16:9",
+    text: `Title: First Footsteps on Europa
+
+Scene 1:
+Wide establishing shot of an icy moon curving beneath a glowing sunlit planet in deep space.
+Narrator: Beneath miles of frozen crust lies one of the solar system's deepest hidden oceans.
+
+Scene 2:
+An astronaut lowers a compact glowing probe drone toward a sunlit canyon fissure.
+Narrator: Every sensor scans the ice for warmth, minerals, and signs of chemistry.`,
+  },
+  {
+    label: "Dinosaurs",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    creative: "Semi-realistic prehistoric adventure through misty fern valleys",
+    style: "auto",
+    lang: "english",
+    aspect: "16:9",
+    text: `Title: Dawn of the Fern Valley
+
+Scene 1:
+A young sauropod dinosaur walks carefully through towering Cretaceous tree ferns as golden mist rises.
+Narrator: Millions of years ago, giant herds shaped ancient river valleys.
+
+Scene 2:
+A feathered gliding creature dives down from a volcanic ridge to warn of a distant rumbling peak.`,
+  },
+  {
+    label: "Human Body (No Chars)",
+    mode: "description",
+    animMode: "realistic_explainer",
+    direction: "scientific_3d",
+    creative: "Scientific visualization without talking characters",
+    style: "auto",
+    lang: "english",
+    aspect: "9:16",
+    text: `Title: How Oxygen Travels in Blood
+
+Scene 1:
+Inside a translucent glowing artery, red blood cells glide smoothly through pulsing plasma currents.
+Narrator: With every heartbeat, billions of red blood cells deliver fresh oxygen to your body.
+
+Scene 2:
+Zoom into a luminous neural synapse network firing rapid electric pulses.`,
+  },
+  {
+    label: "Trees (3D)",
     mode: "script",
+    animMode: "3d_cinematic",
+    direction: "stylized_3d",
+    creative: "Lush volumetric sunlit forest with underground root cutaway",
+    style: "auto",
+    lang: "english",
+    aspect: "9:16",
+    text: `Title: The Secret Life of Trees
+
+Scene 1:
+A wise ancient banyan tree stands in a sunlit forest grove.
+Narrator: Have you ever wondered how trees pull water all the way to their highest leaves?
+
+Scene 2:
+Show a detailed underground cutaway revealing roots absorbing glowing water droplets upward through xylem pathways.`,
+  },
+  {
+    label: "Friendship Story",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "kids_3d",
+    creative: "Warm uplifting stylized 3D story about teamwork",
+    style: "auto",
+    lang: "english",
+    aspect: "16:9",
+    text: `Two inventive classmates meet on a sunny hillside park to build a paper rocket. When the wind snaps a wing, they combine ideas, repair it together, and watch it soar across the golden sky. Moral: Teamwork turns small ideas into big victories.`,
+  },
+  {
+    label: "Secret Life of Trees (2D)",
+    mode: "script",
+    animMode: "2d",
+    direction: "auto",
     style: "2d_educational",
     lang: "english",
     aspect: "9:16",
@@ -80,75 +165,20 @@ Show an animated cross-section cutaway of the roots underground and trunk with c
 Narrator: Inside every tree are tiny pathways called xylem that carry water up from the roots!`,
   },
   {
-    label: "Animal Adventure",
-    mode: "description",
-    style: "3d_animal",
-    lang: "english",
-    aspect: "16:9",
-    text: `A cute baby lion named Leo with golden fur and a teal scarf meets a small blue bird with big eyes in a magical forest. They find a lost rabbit and help her find her mother. Leo has a friendly young voice, the bird has a cheerful voice and the rabbit has a soft voice. Create a colourful 3D cartoon with smooth movements, facial expressions, dialogues, narration and a moral about helping others.`,
-  },
-  {
-    label: "Educational Cartoon",
-    mode: "description",
-    style: "2d_educational",
-    lang: "english",
-    aspect: "9:16",
-    text: `A student asks a scientist how trees transport water. Explain the process using simple 2D cartoon characters, thought bubbles and an animated cross-section diagram with roots underground and upward arrows.`,
-  },
-  {
-    label: "Friendship Story",
-    mode: "description",
-    style: "2d_storytelling",
-    lang: "english",
-    aspect: "16:9",
-    text: `Two shy classmates discover they both love building paper rockets. Together they share ideas, fix a mistake, and celebrate when their rocket flies across the sunny school park. Moral: Great things happen when friends work together.`,
-  },
-  {
-    label: "Moral Story",
-    mode: "description",
-    style: "storybook",
-    lang: "english",
-    aspect: "9:16",
-    text: `A cheerful blue bird shares her berries with a tired little rabbit during a windy afternoon. Later the rabbit helps the bird find warm shelter under a friendly talking tree. Moral: Kindness always returns to you.`,
-  },
-  {
-    label: "Talking Animals",
-    mode: "script",
-    style: "2d_funny",
-    lang: "english",
-    aspect: "9:16",
-    text: `Title: Morning in the Meadow
-Scene 1:
-Leo the baby lion stretches happily in a sunny meadow.
-Leo: Good morning, everyone! Who is ready for an adventure?
-
-Scene 2:
-Blue Bird zooms in waving cheerfully.
-Blue Bird: Me! I found a sparkling waterfall near the giant tree!`,
-  },
-  {
     label: "Telugu Cartoon",
     mode: "script",
-    style: "2d_educational",
+    animMode: "3d_cinematic",
+    direction: "auto",
+    style: "auto",
     lang: "english_telugu",
     aspect: "9:16",
-    text: `Title: చెట్ల రహస్యం (Secret of Trees)
+    text: `Title: చెట్ల రహస్యం
 Scene 1:
-A friendly talking tree with big expressive eyes smiles in a green forest.
+A friendly tree stands in a sunny emerald forest.
 Narrator: చెట్లు నీటిని వేర్ల నుండి ఆకులకు ఎలా పంపిస్తాయో మీకు తెలుసా?
 
 Scene 2:
-Show an animated cross-section of tree roots and upward arrows.
-Student: ఇదంతా ఎంత అద్భుతంగా ఉంది!
-Scientist: నీరు వేర్ల ద్వారా పైకి వెళుతుంది!`,
-  },
-  {
-    label: "Bedtime Story",
-    mode: "description",
-    style: "storybook",
-    lang: "english",
-    aspect: "16:9",
-    text: `Under a calm starry night sky, a gentle mother rabbit tells her curious baby rabbit how the glowing moon watches over the sleeping forest and friendly talking trees. Soft gentle voice, slow soothing camera, warm bedtime mood.`,
+Show an underground cross-section of roots absorbing glowing water droplets upward.`,
   },
 ];
 
@@ -169,13 +199,19 @@ const FOLLOW_LABELS: Array<[keyof ReferenceFollowOptions, string]> = [
 
 export function CreateHomeStudio() {
   const router = useRouter();
-  const [mode, setMode] = useState<CreationMode>("script");
-  const [input, setInput] = useState(EXAMPLES[0].text);
-  const [visualStyle, setVisualStyle] = useState<VisualStyle>("2d_educational");
-  const [customStyleNote, setCustomStyleNote] = useState("");
+  const [mode, setMode] = useState<CreationMode>("description");
+  const [animationMode, setAnimationMode] = useState<AnimationMode>("3d_cinematic");
+  const [threeDDirection, setThreeDDirection] = useState<ThreeDDirection>("auto");
+  const [creativeDirection, setCreativeDirection] = useState("");
+  const [useExistingCharacters, setUseExistingCharacters] = useState(false);
+  const [sourceCharacterProjectId, setSourceCharacterProjectId] = useState("");
+  const [existingProjects, setExistingProjects] = useState<Project[]>([]);
+
+  const [input, setInput] = useState("");
+  const [visualStyle, setVisualStyle] = useState<VisualStyle>("auto");
   const [language, setLanguage] = useState<LanguageCode>("english");
   const [targetDurationSec, setTargetDurationSec] = useState<number>(0);
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
   const [quality, setQuality] = useState<QualityPreset>("hd");
   const [subtitleStyle, setSubtitleStyle] = useState<CaptionStyle>("bold_outline");
   const [engine, setEngine] = useState<AnimationEngine>("auto");
@@ -204,6 +240,21 @@ export function CreateHomeStudio() {
   const [error, setError] = useState("");
   const [stages, setStages] = useState<PipelineStage[] | null>(null);
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
+
+  // Load projects ONLY when user toggles "Use existing project characters" ON
+  useEffect(() => {
+    if (!useExistingCharacters) return;
+    fetch("/api/projects")
+      .then((r) => r.json())
+      .then((d) => {
+        const list = ((d.projects || []) as Project[]).filter(
+          (p) => (p.projectCharacters || []).some((c) => c.archetype !== "narrator")
+        );
+        setExistingProjects(list);
+        if (!sourceCharacterProjectId && list[0]) setSourceCharacterProjectId(list[0].id);
+      })
+      .catch(() => {});
+  }, [useExistingCharacters, sourceCharacterProjectId]);
 
   const handleUploadRef = async (file: File) => {
     setRefUploading(true);
@@ -239,7 +290,7 @@ export function CreateHomeStudio() {
   const handleGenerate = async () => {
     setError("");
     if (input.trim().length < 5) {
-      setError("Please paste a script or describe your video first.");
+      setError("Please enter a topic or paste your script first.");
       return;
     }
     setCreating(true);
@@ -250,8 +301,12 @@ export function CreateHomeStudio() {
         body: JSON.stringify({
           mode,
           input,
+          animationMode,
+          threeDDirection,
+          creativeDirection,
+          useExistingCharacters,
+          sourceCharacterProjectId: useExistingCharacters ? sourceCharacterProjectId : undefined,
           visualStyle,
-          customStyleNote,
           language,
           targetDurationSec,
           aspectRatio,
@@ -267,7 +322,6 @@ export function CreateHomeStudio() {
       if (!res.ok) throw new Error(data.error || "Could not create project.");
       setStages(data.pipelineStages || []);
       setCreatedProjectId(data.project.id);
-      // Open straight into the 4-panel Animation Studio after a brief moment so user sees real backend stages
       window.setTimeout(() => {
         router.push(`/studio/${data.project.id}`);
       }, 900);
@@ -285,7 +339,7 @@ export function CreateHomeStudio() {
         <section className="text-center space-y-2 pt-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-600/20 border border-violet-400/35 text-xs font-semibold text-violet-200">
             <Clapperboard className="w-3.5 h-3.5 text-fuchsia-300" />
-            No separate character creator needed • Script, Description &amp; Reference Video
+            Dynamic 3D Script-to-Animation Engine • Unique visuals &amp; characters per project
           </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
             Create anything with{" "}
@@ -294,49 +348,99 @@ export function CreateHomeStudio() {
             </span>
           </h1>
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
-            Paste a full script or type one simple idea. We automatically detect characters, dialogue, expressions, diagrams, subtitles and camera moves — ready in your Animation Studio.
+            Every new script builds its own fresh visual direction, environments, camera shots, and original characters — never the same recycled look twice.
           </p>
         </section>
 
-        {/* 3 Primary Creation Mode Tabs */}
-        <div className="flex flex-wrap justify-center gap-2">
-          {(
-            [
-              { id: "script", label: "Direct Script", sub: "Keeps your exact dialogue", icon: FileText },
-              { id: "description", label: "Description", sub: "One idea → full storyboard", icon: Wand2 },
-              { id: "reference", label: "Reference Video", sub: "Match style & pacing", icon: Film },
-            ] as const
-          ).map(({ id, label, sub, icon: Icon }) => {
-            const active = mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setMode(id);
-                  if (id === "reference") setShowRefBox(true);
-                }}
-                className={`px-4 py-2.5 rounded-2xl border text-left transition flex items-center gap-2.5 ${
-                  active
-                    ? "bg-gradient-to-r from-violet-600/40 to-fuchsia-600/25 border-violet-400 text-white shadow-lg shadow-violet-950/50"
-                    : "bg-[#10142e]/90 border-[#282f5c] text-slate-300 hover:border-violet-400/50"
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${active ? "text-fuchsia-300" : "text-slate-400"}`} />
-                <div>
-                  <div className="text-xs sm:text-sm font-bold leading-tight">{label}</div>
-                  <div className="text-[10px] text-slate-400">{sub}</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Main Single-Box Studio Card */}
+        {/* Main Generation Panel */}
         <div className="studio-card rounded-3xl p-4 sm:p-6 space-y-5 border border-violet-500/25 shadow-2xl">
-          {/* Example Prompt Chips */}
+          {/* ANIMATION MODE */}
           <div className="space-y-2">
-            <div className="text-xs font-semibold text-slate-400">Try a ready example:</div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Animation Mode</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "2d", label: "2D Animation", sub: "Educational & Talking Rig (₹0 CPU)" },
+                  { id: "3d_cinematic", label: "3D Cinematic Animation", sub: "Unique 3D geometry, PBR & camera" },
+                  { id: "realistic_explainer", label: "Realistic Explainer", sub: "Scientific & documentary visuals" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setAnimationMode(m.id);
+                    setEngine(m.id === "2d" ? "2d_scripted" : "generative_ai");
+                  }}
+                  className={`px-3.5 py-2.5 rounded-2xl border text-left transition ${
+                    animationMode === m.id
+                      ? "bg-gradient-to-r from-violet-600/40 to-fuchsia-600/25 border-violet-400 text-white shadow-lg shadow-violet-950/40"
+                      : "bg-[#10142e]/90 border-[#282f5c] text-slate-300 hover:border-violet-400/50"
+                  }`}
+                >
+                  <div className="text-xs sm:text-sm font-bold">{m.label}</div>
+                  <div className="text-[10px] text-slate-400">{m.sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* VISUAL DIRECTION (3D Selector with AUTO default) */}
+          {animationMode !== "2d" && (
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Visual Direction
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {THREE_D_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setThreeDDirection(opt.value)}
+                    className={`px-3 py-1.5 rounded-full text-xs border transition ${
+                      threeDDirection === opt.value
+                        ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
+                        : "bg-[#111530] border-[#2c3364] text-slate-300 hover:border-cyan-400/50"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Input Mode Tabs + Diverse Examples */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Script or Topic</div>
+              <div className="flex gap-1 text-[11px]">
+                {(
+                  [
+                    { id: "script", label: "Direct Script", icon: FileText },
+                    { id: "description", label: "Topic / Idea", icon: Wand2 },
+                    { id: "reference", label: "Reference Video", icon: Film },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setMode(id);
+                      if (id === "reference") setShowRefBox(true);
+                    }}
+                    className={`px-2.5 py-1 rounded-full border inline-flex items-center gap-1 transition ${
+                      mode === id
+                        ? "bg-violet-600/35 border-violet-400 text-white font-semibold"
+                        : "bg-[#111530] border-[#282f5c] text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    <Icon className="w-3 h-3" /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-1.5">
               {EXAMPLES.map((ex) => (
                 <button
@@ -345,52 +449,94 @@ export function CreateHomeStudio() {
                   onClick={() => {
                     setInput(ex.text);
                     setMode(ex.mode);
+                    setAnimationMode(ex.animMode);
+                    setThreeDDirection(ex.direction);
+                    setCreativeDirection(ex.creative || "");
                     setVisualStyle(ex.style);
                     setLanguage(ex.lang);
                     setAspectRatio(ex.aspect);
+                    setEngine(ex.animMode === "2d" ? "2d_scripted" : "generative_ai");
                   }}
-                  className="px-3 py-1 rounded-full text-xs border border-[#2c3364] bg-[#131838] text-slate-200 hover:border-violet-400 hover:bg-violet-600/20 transition"
+                  className="px-2.5 py-1 rounded-full text-xs border border-[#2c3364] bg-[#131838] text-slate-200 hover:border-violet-400 hover:bg-violet-600/20 transition"
                 >
                   {ex.label}
                 </button>
               ))}
             </div>
+
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              rows={7}
+              placeholder="Enter any topic or paste your complete script (space, dinosaurs, human body, trees, ancient history, friendship...) — every new project gets its own unique visual identity!"
+              className="studio-input text-sm sm:text-base leading-relaxed rounded-2xl p-4"
+            />
           </div>
 
-          {/* ONE Large Script / Description Textarea */}
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            rows={8}
-            placeholder="Paste your complete script or describe your idea, characters, actions, dialogues, scenes and animation here..."
-            className="studio-input text-sm sm:text-base leading-relaxed rounded-2xl p-4"
-          />
+          {/* Optional Creative Direction + Character Isolation Toggle */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <label className="space-y-1 text-slate-300">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Optional Creative Direction
+              </span>
+              <input
+                value={creativeDirection}
+                onChange={(e) => setCreativeDirection(e.target.value)}
+                placeholder="e.g. Cinematic 3D underwater adventure, Scientific visualization without talking characters..."
+                className="studio-input text-xs py-2.5"
+              />
+            </label>
+            <div className="space-y-1.5 rounded-2xl border border-[#282f5c] bg-[#0b0f26]/80 px-3.5 py-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Character Generation
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useExistingCharacters}
+                  onChange={(e) => setUseExistingCharacters(e.target.checked)}
+                  className="accent-violet-500"
+                />
+                <span>Use existing project characters</span>
+              </label>
+              {!useExistingCharacters ? (
+                <div className="text-[11px] text-emerald-300/90">
+                  Automatic unique characters per project (isolated from past videos).
+                </div>
+              ) : (
+                <select
+                  value={sourceCharacterProjectId}
+                  onChange={(e) => setSourceCharacterProjectId(e.target.value)}
+                  className="studio-input text-xs py-1.5 mt-1"
+                >
+                  {existingProjects.length === 0 && (
+                    <option value="">No prior projects with saved characters yet</option>
+                  )}
+                  {existingProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} ({(p.projectCharacters || []).filter((c) => c.archetype !== "narrator").length} chars)
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
 
-          {/* Optional Reference Video Upload Box */}
-          <div className="rounded-2xl border border-dashed border-[#343c72] bg-[#0b0f26]/80 p-4 space-y-3">
+          {/* Optional Reference Video Upload */}
+          <div className="rounded-2xl border border-dashed border-[#343c72] bg-[#0b0f26]/80 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Upload className="w-4 h-4 text-cyan-300" />
-                <span className="text-xs sm:text-sm font-semibold text-white">
-                  Optional Reference Video
-                </span>
+                <span className="text-xs sm:text-sm font-semibold text-white">Optional Reference Video</span>
                 <span className="text-[11px] text-slate-400">(MP4, MOV, WEBM • Private)</span>
               </div>
               <div className="flex items-center gap-2">
                 {refVideo && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteRef()}
-                    className="text-xs text-rose-300 hover:underline inline-flex items-center gap-1"
-                  >
+                  <button type="button" onClick={() => void handleDeleteRef()} className="text-xs text-rose-300 hover:underline inline-flex items-center gap-1">
                     <Trash2 className="w-3.5 h-3.5" /> Remove
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setShowRefBox((v) => !v)}
-                  className="text-xs text-violet-300 hover:underline"
-                >
+                <button type="button" onClick={() => setShowRefBox((v) => !v)} className="text-xs text-violet-300 hover:underline">
                   {showRefBox || refVideo ? "Hide" : "Add reference video"}
                 </button>
               </div>
@@ -399,7 +545,7 @@ export function CreateHomeStudio() {
             {(showRefBox || refVideo) && (
               <div className="space-y-3 pt-1">
                 {!refVideo ? (
-                  <label className="flex flex-col items-center justify-center py-5 px-4 rounded-xl border border-[#2d3566] bg-[#10142e] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
+                  <label className="flex flex-col items-center justify-center py-4 px-4 rounded-xl border border-[#2d3566] bg-[#10142e] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
                     {refUploading ? (
                       <>
                         <Loader2 className="w-5 h-5 animate-spin text-cyan-300" />
@@ -408,8 +554,7 @@ export function CreateHomeStudio() {
                     ) : (
                       <>
                         <Upload className="w-5 h-5 text-cyan-300" />
-                        <span className="text-xs sm:text-sm font-semibold text-white">Click to upload reference video</span>
-                        <span className="text-[11px] text-slate-400">Kept private • Extracted locally with FFmpeg/FFprobe</span>
+                        <span className="text-xs font-semibold text-white">Upload optional reference video</span>
                       </>
                     )}
                     <input
@@ -424,47 +569,40 @@ export function CreateHomeStudio() {
                     />
                   </label>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                    <div className="md:col-span-5 space-y-2">
-                      <video
-                        src={refVideo.url}
-                        controls
-                        className="w-full max-h-52 rounded-xl bg-black border border-[#2c3364]"
-                      />
-                      <div className="text-[11px] text-slate-300 flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                    <div className="md:col-span-5 space-y-1.5">
+                      <video src={refVideo.url} controls className="w-full max-h-44 rounded-xl bg-black border border-[#2c3364]" />
+                      <div className="text-[11px] text-slate-300 flex flex-wrap gap-1.5">
                         <span className="px-2 py-0.5 rounded bg-[#161b3d]">{refVideo.width}×{refVideo.height}</span>
                         <span className="px-2 py-0.5 rounded bg-[#161b3d]">{refVideo.durationSec}s</span>
                         <span className="px-2 py-0.5 rounded bg-[#161b3d]">{refVideo.fps} FPS</span>
-                        <span className="px-2 py-0.5 rounded bg-[#161b3d] uppercase">{refVideo.codec}</span>
                       </div>
                     </div>
-                    <div className="md:col-span-7 space-y-3 text-xs">
+                    <div className="md:col-span-7 space-y-2">
                       <div className="grid grid-cols-4 gap-1.5">
                         {refVideo.keyframes.map((kf, i) => (
                           <img key={kf} src={kf} alt={`Keyframe ${i + 1}`} className="w-full aspect-video object-cover rounded-lg border border-[#2c3364]" />
                         ))}
                       </div>
-                      <p className="text-[11px] text-amber-200/90 bg-amber-950/35 border border-amber-500/30 rounded-lg px-2.5 py-2">
+                      <p className="text-[11px] text-amber-200/90 bg-amber-950/35 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
                         {refVideo.visionNote}
                       </p>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-400">Reference Strength:</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-400">Strength:</span>
                         {(["low", "medium", "high"] as ReferenceStrength[]).map((st) => (
                           <button
                             key={st}
                             type="button"
                             onClick={() => setRefStrength(st)}
-                            className={`px-2.5 py-1 rounded-full capitalize border transition ${
-                              refStrength === st
-                                ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
-                                : "bg-[#111530] border-[#2c3364] text-slate-400"
+                            className={`px-2 py-0.5 rounded-full capitalize border ${
+                              refStrength === st ? "bg-cyan-500/25 border-cyan-400 text-cyan-100" : "bg-[#111530] border-[#2c3364] text-slate-400"
                             }`}
                           >
                             {st}
                           </button>
                         ))}
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                         {FOLLOW_LABELS.map(([key, label]) => (
                           <label key={key} className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
                             <input
@@ -485,20 +623,12 @@ export function CreateHomeStudio() {
             )}
           </div>
 
-          {/* Simple Optional Settings Grid */}
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
-              <SlidersHorizontal className="w-3.5 h-3.5" /> Optional Settings
+          {/* Compact Optional Settings */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <SlidersHorizontal className="w-3.5 h-3.5" /> Settings
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <label className="space-y-1 text-slate-300">
-                <span>Animation Style</span>
-                <select value={visualStyle} onChange={(e) => setVisualStyle(e.target.value as VisualStyle)} className="studio-input text-xs py-2">
-                  {STYLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </label>
               <label className="space-y-1 text-slate-300">
                 <span>Language</span>
                 <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="studio-input text-xs py-2">
@@ -511,8 +641,8 @@ export function CreateHomeStudio() {
               <label className="space-y-1 text-slate-300">
                 <span>Aspect Ratio</span>
                 <select value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value as AspectRatio)} className="studio-input text-xs py-2">
-                  <option value="9:16">9:16 YouTube Shorts</option>
                   <option value="16:9">16:9 YouTube</option>
+                  <option value="9:16">9:16 YouTube Shorts</option>
                   <option value="1:1">1:1 Square</option>
                 </select>
               </label>
@@ -538,32 +668,7 @@ export function CreateHomeStudio() {
                   <option value="none">None</option>
                 </select>
               </label>
-              <label className="space-y-1 text-slate-300">
-                <span>Quality</span>
-                <select value={quality} onChange={(e) => setQuality(e.target.value as QualityPreset)} className="studio-input text-xs py-2">
-                  <option value="standard">Standard (720p)</option>
-                  <option value="hd">HD (720p / 1080p)</option>
-                  <option value="cinema">Cinema (1080p)</option>
-                </select>
-              </label>
-              <label className="space-y-1 text-slate-300 col-span-2">
-                <span>Animation Engine</span>
-                <select value={engine} onChange={(e) => setEngine(e.target.value as AnimationEngine)} className="studio-input text-xs py-2">
-                  <option value="auto">Auto (2D Scripted for Educational, AI for 3D/Cinema)</option>
-                  <option value="2d_scripted">2D Scripted Rigged Engine (₹0 CPU — works locally)</option>
-                  <option value="generative_ai">Generative AI Engine (requires GPU/API key)</option>
-                  <option value="hybrid">Hybrid (2D Diagrams + AI Clips)</option>
-                </select>
-              </label>
             </div>
-            {visualStyle === "custom" && (
-              <input
-                value={customStyleNote}
-                onChange={(e) => setCustomStyleNote(e.target.value)}
-                placeholder="Describe your custom animation style..."
-                className="studio-input text-xs"
-              />
-            )}
           </div>
 
           {error && (
@@ -581,35 +686,30 @@ export function CreateHomeStudio() {
             className="studio-btn-primary w-full py-4 text-base font-extrabold tracking-wide rounded-2xl"
           >
             {creating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
-            {creating ? "Building Your Storyboard & Characters..." : "GENERATE MY VIDEO"}
+            {creating ? "Creating Unique Production Plan..." : "Generate Video"}
           </button>
 
-          {/* Honest CPU vs GPU Notice */}
           <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1">
               <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-              2D Educational Engine, Diagrams &amp; FFmpeg MP4 run locally on CPU (₹0).
+              Dynamic production planning, 2D Engine &amp; FFmpeg MP4 run locally (₹0).
             </span>
             <span>•</span>
-            <span>3D/Generative video &amp; Vision require external APIs or a GPU (Render free tier has no GPU).</span>
+            <span>True 3D rendered video clips require <code className="text-slate-300">IMAGE_*</code> / <code className="text-slate-300">VIDEO_*</code> API keys or a ComfyUI GPU endpoint.</span>
           </div>
         </div>
 
-        {/* Real Backend Pipeline Stage Tracker */}
+        {/* Real Backend Pipeline Tracker */}
         {stages && (
           <div className="studio-card rounded-2xl p-5 space-y-3 border border-emerald-500/30">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                Real Backend Pipeline Status
+                Real Backend Production Status
               </h2>
               {createdProjectId && (
-                <button
-                  type="button"
-                  onClick={() => router.push(`/studio/${createdProjectId}`)}
-                  className="studio-btn-primary py-1.5 px-3 text-xs"
-                >
-                  Open Animation Studio
+                <button type="button" onClick={() => router.push(`/studio/${createdProjectId}`)} className="studio-btn-primary py-1.5 px-3 text-xs">
+                  Open Studio
                 </button>
               )}
             </div>
@@ -618,15 +718,7 @@ export function CreateHomeStudio() {
                 <div key={st.key} className="rounded-xl border border-[#282f5c] bg-[#0b0f26] px-3 py-2 text-xs space-y-0.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-white">{st.label}</span>
-                    <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                        st.status === "completed"
-                          ? "bg-emerald-500/20 text-emerald-300"
-                          : st.status === "needs_configuration"
-                            ? "bg-amber-500/20 text-amber-200"
-                            : "bg-slate-500/20 text-slate-300"
-                      }`}
-                    >
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${st.status === "completed" ? "bg-emerald-500/20 text-emerald-300" : st.status === "needs_configuration" ? "bg-amber-500/20 text-amber-200" : "bg-slate-500/20 text-slate-300"}`}>
                       {st.status === "needs_configuration" ? "Needs API/GPU" : st.status}
                     </span>
                   </div>
