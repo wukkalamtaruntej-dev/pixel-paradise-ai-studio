@@ -960,9 +960,87 @@ Rules:
 - Never repeat generic park/classroom/bedroom backgrounds unless the script takes place there.
 - Return ONLY valid JSON matching the exact schema requested.`;
 
-  const userPrompt = `Analyze this script/topic and return valid JSON with keys: project_title, summary, moral, visual_direction, characters, environments, scenes.\n\nSCRIPT:\n${params.input}`;
+  const userPrompt = `Analyze this script/topic and return ONLY valid JSON matching this EXACT nested structure (no extra wrapper, no markdown):
+{
+  "project_title": "string (short title)",
+  "summary": "string",
+  "moral": "string",
+  "visual_direction": {
+    "animation_mode": "${params.animationMode === "2d" ? "2D" : params.animationMode === "realistic_explainer" ? "Realistic" : "3D"}",
+    "style": "string describing visual style in detail",
+    "color_palette": ["#hex1", "#hex2", "#hex3", "#hex4"],
+    "lighting": "string",
+    "material_direction": "string",
+    "atmosphere": "string",
+    "depth_and_composition": "string"
+  },
+  "characters": [
+    {
+      "internal_id": "char_01",
+      "name": "string",
+      "narrative_role": "string",
+      "species_or_type": "string",
+      "age_hint": "string",
+      "proportions": "string",
+      "facial_structure": "string",
+      "eyes": "string",
+      "hair_or_surface": "string",
+      "clothing_and_accessories": "string",
+      "distinguishing_features": "string",
+      "visual_description": "detailed visual description",
+      "personality": "string",
+      "voice_direction": "string",
+      "voice_type": "cute_child | funny_energetic | friendly_narrator | deep_funny | soft_gentle",
+      "movement_direction": "string",
+      "consistency_reference": "string",
+      "primary_color": "#hex",
+      "accent_color": "#hex"
+    }
+  ],
+  "environments": [
+    {
+      "internal_id": "env_01",
+      "name": "string",
+      "description": "string",
+      "architecture_or_terrain": "string",
+      "colors_and_materials": "string",
+      "weather": "string",
+      "time_of_day": "string",
+      "lighting": "string",
+      "atmosphere": "string"
+    }
+  ],
+  "scenes": [
+    {
+      "scene_id": "scene_01",
+      "title": "string",
+      "duration_seconds": 5,
+      "environment_id": "env_01",
+      "characters": ["char_01"],
+      "action": "string",
+      "expression": "string",
+      "gesture": "string",
+      "dialogue": "string (empty if narrator only)",
+      "speaker": "CHARACTER NAME or NARRATOR",
+      "narration": "string",
+      "shot_type": "establishing wide shot | medium tracking shot | close-up | low-angle | over-the-shoulder | high-angle",
+      "camera": "string camera move",
+      "lighting": "string",
+      "animation_prompt": "detailed shot prompt with 3D geometry, motion, lighting, and continuity",
+      "image_prompt": "detailed still frame prompt",
+      "continuity_notes": "string",
+      "negative_prompt": "string"
+    }
+  ]
+}
+
+Keep dialogue wording faithful to the script. Match duration_seconds between 3 and 12.
+
+SCRIPT:
+${params.input}`;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  let lastError = "LLM returned an empty response";
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -972,15 +1050,37 @@ Rules:
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: userPrompt }] }],
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          generationConfig: { responseMimeType: "application/json", temperature: attempt === 0 ? 0.85 : 0.4 },
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: attempt === 0 ? 0.75 : 0.35,
+            maxOutputTokens: 8192,
+          },
         }),
       });
-      if (!res.ok) break;
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        lastError = `Gemini HTTP ${res.status}: ${errBody.slice(0, 180)}`;
+        if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) break;
+        continue;
+      }
       const payload = await res.json();
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
-      const validated = llmProductionPlanSchema.safeParse(JSON.parse(rawText));
-      if (!validated.success) continue;
+      const rawText: string | undefined = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        const blockReason = payload?.promptFeedback?.blockReason || payload?.candidates?.[0]?.finishReason;
+        lastError = blockReason ? `Gemini returned no text (${blockReason})` : "Gemini returned empty text";
+        continue;
+      }
+      const cleaned = rawText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "");
+      const parsedJson = JSON.parse(cleaned);
+      const validated = llmProductionPlanSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        const firstIssue = validated.error.issues[0];
+        lastError = `Schema mismatch at ${firstIssue?.path?.join(".") || "root"}: ${firstIssue?.message || "invalid JSON"}`;
+        continue;
+      }
 
       const plan = validated.data;
       const characters: ProjectCharacter[] = plan.characters.map((c, idx) => {
@@ -1061,6 +1161,16 @@ Rules:
         };
       });
 
+      const voiceSettings: VoiceSetting[] = characters.map((c) => ({
+        speaker: c.name.toUpperCase(),
+        voiceType: c.voiceType,
+        speed: 1.0,
+        pitch: 0,
+      }));
+      if (!voiceSettings.some((v) => v.speaker === "NARRATOR")) {
+        voiceSettings.unshift({ speaker: "NARRATOR", voiceType: "friendly_narrator", speed: 0.96, pitch: 0 });
+      }
+
       return {
         title: plan.project_title,
         summary: plan.summary || `AI-directed ${plan.visual_direction.style} plan across ${scenes.length} unique shots.`,
@@ -1082,23 +1192,18 @@ Rules:
         characters,
         environments,
         scenes,
-        voiceSettings: characters.map((c) => ({
-          speaker: c.name.toUpperCase(),
-          voiceType: c.voiceType,
-          speed: 1.0,
-          pitch: 0,
-        })),
+        voiceSettings,
         source: "llm",
         rawScript: params.input.trim(),
       };
-    } catch {
-      // retry once, then fall back cleanly
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "LLM parsing error";
     }
   }
 
   return {
     ...buildDynamicLocalPlan(params),
-    notice: "LLM returned an invalid/unreachable response — used local dynamic production planner instead.",
+    notice: `LLM fallback (${lastError}) — used local dynamic production planner instead.`,
   };
 }
 
