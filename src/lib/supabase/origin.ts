@@ -30,3 +30,30 @@ export function resolvePublicOrigin(request: Request): string {
 
   return rawOrigin;
 }
+
+export function isHttpsRequest(request: Request): boolean {
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedProto) return forwardedProto === "https";
+  return resolvePublicOrigin(request).startsWith("https://");
+}
+
+// Keep Supabase auth cookies alive across browser restarts (default 1 year;
+// Supabase still rotates & validates refresh tokens server-side).
+export const PERSISTENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+export function withPersistentCookieOptions(
+  value: string,
+  options: Record<string, unknown> | undefined,
+  isHttps: boolean
+): Record<string, unknown> {
+  const isDeleting = value === "" || options?.maxAge === 0;
+  return {
+    ...options,
+    path: "/",
+    sameSite: options?.sameSite ?? "lax",
+    ...(isHttps ? { secure: true } : {}),
+    ...(isDeleting
+      ? { maxAge: 0 }
+      : { maxAge: Math.max(Number(options?.maxAge || 0), PERSISTENT_COOKIE_MAX_AGE) }),
+  };
+}

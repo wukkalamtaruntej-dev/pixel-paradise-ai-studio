@@ -41,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => setAuthUser(d.user || null))
       .catch(() => setAuthUser(null));

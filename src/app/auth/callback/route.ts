@@ -1,10 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { resolvePublicOrigin } from "@/lib/supabase/origin";
+import {
+  isHttpsRequest,
+  resolvePublicOrigin,
+  withPersistentCookieOptions,
+} from "@/lib/supabase/origin";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const origin = resolvePublicOrigin(request);
+  const isHttps = isHttpsRequest(request);
   const code = searchParams.get("code");
   const nextRaw = searchParams.get("next") || "/dashboard";
   // Prevent open redirects by allowing only relative paths starting with single "/"
@@ -25,7 +30,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Write auth cookies directly onto the redirect response so Render always persists the session.
+  // Write persistent auth cookies directly onto the redirect response so sessions survive browser restarts on Render.
   const response = NextResponse.redirect(`${origin}${safeNext}`);
   response.cookies.set("pp_demo_mode", "", { maxAge: 0, path: "/" });
 
@@ -45,7 +50,9 @@ export async function GET(request: NextRequest) {
           response.cookies.set(
             name,
             value,
-            options as Parameters<typeof response.cookies.set>[2]
+            withPersistentCookieOptions(value, options, isHttps) as Parameters<
+              typeof response.cookies.set
+            >[2]
           );
         });
       },

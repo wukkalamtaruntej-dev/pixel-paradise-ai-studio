@@ -52,7 +52,11 @@ function GitHubIcon() {
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const rawNext = searchParams.get("next") || "/dashboard";
+  const nextPath =
+    rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/login")
+      ? rawNext
+      : "/dashboard";
   const urlError = searchParams.get("error") || "";
 
   const [mode, setMode] = useState<AuthMode>("signin");
@@ -67,17 +71,17 @@ function LoginForm() {
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         setConfigured(Boolean(d.configured));
         if (d.publicConfig?.url && d.publicConfig?.anonKey) {
           setPublicConfig(d.publicConfig);
         }
-        if (d.user) router.replace(nextPath);
+        if (d.user) window.location.replace(nextPath);
       })
       .catch(() => setConfigured(false));
-  }, [nextPath, router]);
+  }, [nextPath]);
 
   function enterDemoMode() {
     document.cookie = "pp_demo_mode=1; path=/; max-age=86400; SameSite=Lax";
@@ -137,8 +141,7 @@ function LoginForm() {
         });
         if (err) throw err;
         document.cookie = "pp_demo_mode=; path=/; max-age=0";
-        router.push(nextPath);
-        router.refresh();
+        window.location.assign(nextPath);
       } else if (mode === "signup") {
         if (password.length < 6) {
           throw new Error("Password must be at least 6 characters.");
@@ -154,8 +157,7 @@ function LoginForm() {
         if (err) throw err;
         if (data.session) {
           document.cookie = "pp_demo_mode=; path=/; max-age=0";
-          router.push(nextPath);
-          router.refresh();
+          window.location.assign(nextPath);
         } else {
           setSuccess("Account created! Check your email inbox to confirm your address before signing in.");
         }

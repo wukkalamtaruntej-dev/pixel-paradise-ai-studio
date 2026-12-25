@@ -1,7 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-
-import { resolvePublicOrigin } from "./origin";
+import {
+  isHttpsRequest,
+  resolvePublicOrigin,
+  withPersistentCookieOptions,
+} from "./origin";
 
 export async function updateSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -12,6 +15,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  const isHttps = isHttpsRequest(request);
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(url, key, {
@@ -32,7 +36,9 @@ export async function updateSession(request: NextRequest) {
           supabaseResponse.cookies.set(
             name,
             value,
-            options as Parameters<typeof supabaseResponse.cookies.set>[2]
+            withPersistentCookieOptions(value, options, isHttps) as Parameters<
+              typeof supabaseResponse.cookies.set
+            >[2]
           )
         );
       },
@@ -44,6 +50,22 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+  const publicOrigin = resolvePublicOrigin(request);
+
+  // If already signed in, skip /login and send straight to their destination (preserving refreshed cookies).
+  if (user && pathname === "/login") {
+    const nextRaw = request.nextUrl.searchParams.get("next") || "/dashboard";
+    const safeNext =
+      nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !nextRaw.startsWith("/login")
+        ? nextRaw
+        : "/dashboard";
+    const redirectRes = NextResponse.redirect(new URL(safeNext, publicOrigin));
+    supabaseResponse.cookies.getAll().forEach((c) => {
+      redirectRes.cookies.set(c);
+    });
+    return redirectRes;
+  }
+
   const isPublic =
     pathname === "/" ||
     pathname.startsWith("/login") ||
@@ -65,7 +87,6 @@ export async function updateSession(request: NextRequest) {
         { status: 401 }
       );
     }
-    const publicOrigin = resolvePublicOrigin(request);
     const loginUrl = new URL("/login", publicOrigin);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
