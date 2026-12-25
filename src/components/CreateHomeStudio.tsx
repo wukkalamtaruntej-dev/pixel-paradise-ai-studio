@@ -432,6 +432,19 @@ export function CreateHomeStudio() {
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
   const [fanPaused, setFanPaused] = useState(false);
   const [tickSec, setTickSec] = useState(0);
+  const [authUser, setAuthUser] = useState<{
+    id: string;
+    email: string;
+    name: string;
+    avatarUrl: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setAuthUser(d.user || null))
+      .catch(() => setAuthUser(null));
+  }, []);
 
   useEffect(() => {
     if (fanPaused) return;
@@ -602,12 +615,29 @@ export function CreateHomeStudio() {
         </nav>
 
         <div className="hidden md:flex items-center gap-2">
-          <Link
-            href="/login"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 border border-white/12 hover:bg-white/10 transition"
-          >
-            Sign In
-          </Link>
+          {authUser ? (
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-lg text-xs font-semibold text-white border border-violet-400/35 bg-violet-950/40 hover:bg-violet-900/50 transition"
+              title={`Signed in as ${authUser.email}`}
+            >
+              {authUser.avatarUrl ? (
+                <img src={authUser.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover" />
+              ) : (
+                <span className="w-6 h-6 rounded-full bg-violet-600/60 text-white text-[10px] font-bold flex items-center justify-center uppercase">
+                  {authUser.name.slice(0, 1)}
+                </span>
+              )}
+              <span className="max-w-[110px] truncate">{authUser.name}</span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 border border-white/12 hover:bg-white/10 transition"
+            >
+              Sign In
+            </Link>
+          )}
           <Link
             href="/dashboard"
             className="px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-[#080a1c] hover:bg-cyan-200 transition"
@@ -635,10 +665,12 @@ export function CreateHomeStudio() {
             { href: "/voices", label: "Voices (EN + Telugu)" },
             { href: "/library", label: "Editor & SFX" },
             { href: "/settings", label: "Settings & API" },
-            { href: "/login", label: "Sign In" },
+            ...(authUser
+              ? [{ href: "/dashboard", label: `Signed in: ${authUser.name}` }]
+              : [{ href: "/login", label: "Sign In" }]),
           ].map((item) => (
             <Link
-              key={item.href}
+              key={item.href + item.label}
               href={item.href}
               onClick={() => setMobileMenu(false)}
               className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-200 hover:bg-violet-500/20"
