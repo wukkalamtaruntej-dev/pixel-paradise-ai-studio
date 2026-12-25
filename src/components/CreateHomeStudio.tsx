@@ -41,8 +41,8 @@ import type {
 interface StoryOrb {
   id: string;
   label: string;
-  emoji: string;
-  gradient: string;
+  image: string;
+  size: "sm" | "md" | "lg";
   mode: CreationMode;
   animMode: AnimationMode;
   direction: ThreeDDirection;
@@ -52,26 +52,127 @@ interface StoryOrb {
   prompt: string;
 }
 
+// 16 original 3D portrait & cinematic world orbs (8 left, 8 right on desktop — exact Cantina constellation!)
 const STORY_ORBS: StoryOrb[] = [
+  // LEFT 8
   {
     id: "firefly",
-    label: "Little Firefly",
-    emoji: "✨",
-    gradient: "from-lime-400 via-emerald-500 to-teal-700",
+    label: "Flicker",
+    image: "/orbs/firefly.jpg",
+    size: "lg",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "stylized_3d",
     lang: "english",
     aspect: "9:16",
-    creative: "Magical moonlit 3D forest with soft bioluminescent glow",
+    creative: "Magical moonlit 3D forest with soft purple & amber bioluminescence",
     prompt:
       "Title: The Little Firefly Who Was Afraid of the Dark\n\nScene 1:\nA tiny glowing firefly named Flicker hides behind a mossy leaf in a shimmering twilight forest.\nNarrator: Every night, Flicker wondered why his little light mattered in such a huge sky.\n\nScene 2:\nA lost baby owl peeks out from a hollow trunk as Flicker bravely lights the forest path home.",
   },
   {
+    id: "cat",
+    label: "Midnight Cat",
+    image: "/orbs/cat.jpg",
+    size: "sm",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "stylized_3d",
+    lang: "english",
+    aspect: "9:16",
+    creative: "Playful night-time spy caper",
+    prompt:
+      "At midnight, a cheeky ginger cat puts on tiny brass detective goggles and solves the mystery of the missing tuna on a moonlit city rooftop.",
+  },
+  {
+    id: "ocean",
+    label: "Reef Guide",
+    image: "/orbs/ocean.jpg",
+    size: "md",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "realistic_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Bioluminescent underwater adventure with dancing caustics",
+    prompt:
+      "A wise mosaic-shelled sea turtle guides glowing lanternfish through a sunlit coral canyon down into a mysterious twilight trench.",
+  },
+  {
+    id: "robot",
+    label: "Chef Bot",
+    image: "/orbs/robot.jpg",
+    size: "md",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "kids_3d",
+    lang: "english",
+    aspect: "9:16",
+    creative: "Warm cozy 3D kitchen comedy",
+    prompt:
+      "A tiny lavender-silver kitchen robot wearing a tilted chef hat learns to flip pancakes for a sleepy cat until one stack flies straight to the ceiling!",
+  },
+  {
+    id: "lantern",
+    label: "Lantern Market",
+    image: "/orbs/lantern.jpg",
+    size: "md",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Warm glowing floating-lantern night market",
+    prompt:
+      "Two friends race through a glowing riverside lantern market at dusk to return a runaway paper dragon before the midnight festival bell.",
+  },
+  {
+    id: "trees",
+    label: "Banyan Elder",
+    image: "/orbs/trees.jpg",
+    size: "lg",
+    mode: "script",
+    animMode: "2d",
+    direction: "auto",
+    lang: "english",
+    aspect: "9:16",
+    prompt:
+      "Title: The Secret Life of Trees\n\nScene 1:\nA large cartoon tree with expressive eyes stands in a sunny forest.\nNarrator: Have you ever wondered how trees transport water and nutrients?\n\nScene 2:\nShow an animated cross-section cutaway of the roots underground and trunk with coloured arrows moving upward.\nNarrator: Inside every tree are tiny pathways called xylem that carry water up from the roots!",
+  },
+  {
+    id: "cabin",
+    label: "Whisper Cabin",
+    image: "/orbs/cabin.jpg",
+    size: "sm",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "stylized_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Cozy misty mountain twilight cabin",
+    prompt:
+      "Deep in the misty pine hills, a timber cabin lights up with glowing violet fireflies telling bedtime stories through its frosted windows.",
+  },
+  {
+    id: "dino",
+    label: "Fern Dino",
+    image: "/orbs/dino.jpg",
+    size: "lg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Semi-realistic prehistoric adventure through misty fern valleys",
+    prompt:
+      "Title: Dawn of the Fern Valley\n\nScene 1:\nA cute young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.",
+  },
+
+  // RIGHT 8
+  {
     id: "europa",
     label: "Europa Explorer",
-    emoji: "🚀",
-    gradient: "from-sky-400 via-blue-600 to-indigo-900",
+    image: "/orbs/europa.jpg",
+    size: "lg",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "realistic_3d",
@@ -82,64 +183,65 @@ const STORY_ORBS: StoryOrb[] = [
       "Title: First Footsteps on Europa\n\nScene 1:\nWide establishing shot of an icy moon curving beneath a glowing sunlit planet in deep space.\nNarrator: Beneath miles of frozen crust lies one of the solar system's deepest hidden oceans.\n\nScene 2:\nAn astronaut lowers a compact glowing probe drone toward a sunlit canyon fissure.",
   },
   {
-    id: "dino",
-    label: "Fern Valley Dino",
-    emoji: "🦕",
-    gradient: "from-amber-400 via-orange-600 to-stone-800",
+    id: "shrine",
+    label: "Sakura Shrine",
+    image: "/orbs/shrine.jpg",
+    size: "sm",
     mode: "description",
     animMode: "3d_cinematic",
-    direction: "adventure_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Semi-realistic prehistoric adventure through misty fern valleys",
-    prompt:
-      "Title: Dawn of the Fern Valley\n\nScene 1:\nA young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.",
-  },
-  {
-    id: "trees",
-    label: "Talking Tree (2D)",
-    emoji: "🌳",
-    gradient: "from-emerald-400 via-green-600 to-emerald-950",
-    mode: "script",
-    animMode: "2d",
-    direction: "auto",
+    direction: "fantasy_3d",
     lang: "english",
     aspect: "9:16",
+    creative: "Dreamy floating cherry blossoms at twilight",
     prompt:
-      "Title: The Secret Life of Trees\n\nScene 1:\nA large cartoon tree with expressive eyes stands in a sunny forest.\nNarrator: Have you ever wondered how trees transport water and nutrients?\n\nScene 2:\nShow an animated cross-section cutaway of the roots underground and trunk with coloured arrows moving upward.\nNarrator: Inside every tree are tiny pathways called xylem that carry water up from the roots!",
+      "Under glowing cherry blossom arches at dusk, a tiny fox spirit discovers a chime that stops falling petals in mid-air.",
   },
   {
-    id: "robot",
-    label: "Chef Robot",
-    emoji: "🤖",
-    gradient: "from-cyan-300 via-teal-500 to-slate-800",
+    id: "dragon",
+    label: "Crystal Dragon",
+    image: "/orbs/dragon.jpg",
+    size: "lg",
     mode: "description",
     animMode: "3d_cinematic",
-    direction: "kids_3d",
+    direction: "fantasy_3d",
     lang: "english",
     aspect: "9:16",
-    creative: "Warm Pixar-inspired cozy kitchen comedy",
+    creative: "Enchanted rainy neon rooftop fantasy",
     prompt:
-      "A tiny clumsy kitchen robot learns how to flip pancakes for a sleepy cat. Every flip flies higher until the cat catches a glowing golden stack right on its plate!",
+      "A tiny iridescent crystal dragon hovers above a neon rooftop bakery in the rain and accidentally toasts croissants with purple sparkles.",
   },
   {
     id: "telugu",
-    label: "Telugu Story",
-    emoji: "🪔",
-    gradient: "from-amber-300 via-rose-500 to-purple-900",
+    label: "Diya Spirit",
+    image: "/orbs/telugu.jpg",
+    size: "md",
     mode: "script",
     animMode: "3d_cinematic",
     direction: "auto",
     lang: "english_telugu",
     aspect: "9:16",
     prompt:
-      "Title: చెట్ల రహస్యం\nScene 1:\nA friendly ancient tree glows inside a sunlit emerald forest.\nNarrator: చెట్లు నీటిని వేర్ల నుండి ఆకులకు ఎలా పంపిస్తాయో మీకు తెలుసా?\n\nScene 2:\nShow an underground cutaway of roots pulling shimmering water droplets upward.",
+      "Title: చెట్ల రహస్యం\nScene 1:\nA friendly glowing diya spirit floats through a twilight lane filled with festive lanterns.\nNarrator: చెట్లు నీటిని వేర్ల నుండి ఆకులకు ఎలా పంపిస్తాయో మీకు తెలుసా?\n\nScene 2:\nShow an underground cutaway of roots pulling shimmering water droplets upward.",
+  },
+  {
+    id: "ancient",
+    label: "Chronicler",
+    image: "/orbs/ancient.jpg",
+    size: "md",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Golden-hour historical wonder inside a carved sandstone library",
+    prompt:
+      "A young Indian chronicler holds a brass oil lamp inside an ancient sandstone temple library, revealing a hidden carved star map on the ceiling.",
   },
   {
     id: "body",
     label: "Inside Blood",
-    emoji: "🧬",
-    gradient: "from-rose-500 via-red-700 to-indigo-950",
+    image: "/orbs/body.jpg",
+    size: "md",
     mode: "description",
     animMode: "realistic_explainer",
     direction: "scientific_3d",
@@ -150,85 +252,43 @@ const STORY_ORBS: StoryOrb[] = [
       "Title: How Oxygen Travels in Blood\n\nScene 1:\nInside a translucent glowing artery, red blood cells glide smoothly through pulsing plasma currents.\nNarrator: With every heartbeat, billions of red blood cells deliver fresh oxygen to your body.",
   },
   {
-    id: "ocean",
-    label: "Coral Reef",
-    emoji: "🐢",
-    gradient: "from-teal-300 via-cyan-600 to-blue-950",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "realistic_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Bioluminescent underwater adventure with dancing caustics",
-    prompt:
-      "A serene reef turtle guides a school of glowing lanternfish through a sunlit coral canyon down into a mysterious bioluminescent trench.",
-  },
-  {
-    id: "dragon",
-    label: "City Dragon",
-    emoji: "🐉",
-    gradient: "from-fuchsia-500 via-purple-600 to-slate-900",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "fantasy_3d",
-    lang: "english",
-    aspect: "9:16",
-    creative: "Enchanted twilight rooftop fantasy",
-    prompt:
-      "A tiny crystal dragon discovers a rooftop bakery in a rainy neon city and accidentally toasts croissants with purple sparkles.",
-  },
-  {
-    id: "friends",
-    label: "Paper Rocket",
-    emoji: "🪁",
-    gradient: "from-yellow-300 via-orange-500 to-pink-700",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "kids_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Uplifting golden-hour friendship story",
-    prompt:
-      "Two inventive classmates meet on a sunny hillside park to build a paper rocket. When the wind snaps a wing, they repair it together and watch it soar across the golden sky.",
-  },
-  {
-    id: "cat",
-    label: "Secret Cat",
-    emoji: "🐈",
-    gradient: "from-violet-400 via-indigo-600 to-slate-950",
+    id: "lighthouse",
+    label: "Tide Beacon",
+    image: "/orbs/lighthouse.jpg",
+    size: "sm",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "stylized_3d",
     lang: "english",
-    aspect: "9:16",
-    creative: "Playful night-time spy caper",
+    aspect: "16:9",
+    creative: "Atmospheric ocean cliff lighthouse at twilight",
     prompt:
-      "At midnight, a sleepy house cat puts on tiny detective goggles and solves the mystery of who stole the missing tuna from the kitchen counter.",
+      "A lonely cliffside lighthouse sends a shimmering violet beam across stormy waves to guide a lost paper boat safely home.",
   },
   {
-    id: "ancient",
-    label: "Ancient Temple",
-    emoji: "🏛️",
-    gradient: "from-amber-500 via-orange-800 to-zinc-900",
+    id: "cascade",
+    label: "Jade Cascade",
+    image: "/orbs/cascade.jpg",
+    size: "md",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "adventure_3d",
     lang: "english",
-    aspect: "16:9",
-    creative: "Golden-hour historical wonder with sandstone carvings",
+    aspect: "9:16",
+    creative: "Lush emerald waterfall canyon with rainbow mist",
     prompt:
-      "A young chronicler carries a lantern through an ancient carved sandstone library hall where brass oil lamps reveal a hidden star map.",
+      "At the heart of a glowing waterfall canyon, water droplets rise upward into floating sky islands illuminated by golden shafts of light.",
   },
 ];
 
 const ROTATING_PHRASES = [
   { text: "a tiny brave firefly", orbId: "firefly" },
-  { text: "your cat's double life", orbId: "cat" },
-  { text: "a robot learning to cook", orbId: "robot" },
   { text: "first footsteps on Europa", orbId: "europa" },
-  { text: "how trees drink water", orbId: "trees" },
-  { text: "dragons above the city", orbId: "dragon" },
+  { text: "a dragon in the rain", orbId: "dragon" },
+  { text: "a robot learning to cook", orbId: "robot" },
+  { text: "your cat's secret life", orbId: "cat" },
   { text: "dinosaurs at dawn", orbId: "dino" },
+  { text: "how trees drink water", orbId: "trees" },
   { text: "oxygen inside your blood", orbId: "body" },
 ];
 
@@ -258,62 +318,92 @@ const FOLLOW_LABELS: Array<[keyof ReferenceFollowOptions, string]> = [
   ["educationalPresentation", "Educational diagrams"],
 ];
 
-const DEMO_SHOWS = [
+const FEATURED_SHOWS = [
   {
-    id: "starter-firefly",
-    title: "The Little Firefly",
-    creator: "pixel studio",
-    badge: "E1",
-    subtitle: "Scared of the Dark",
-    duration: "0:45",
-    accent: "rgba(16, 185, 129, 0.35)",
-    cardGrad: "from-emerald-900 via-teal-950 to-black",
-    emoji: "✨",
-    orbId: "firefly",
-  },
-  {
-    id: "starter-europa",
+    id: "featured-europa",
     title: "Europa Horizon",
     creator: "pixel studio",
     badge: "E1",
     subtitle: "Beneath the Frozen Crust",
     duration: "0:58",
-    accent: "rgba(56, 189, 248, 0.35)",
-    cardGrad: "from-sky-900 via-indigo-950 to-black",
-    emoji: "🚀",
+    accent: "rgba(56, 189, 248, 0.34)",
+    accent2: "rgba(124, 58, 237, 0.25)",
+    poster: "/shows/europa.jpg",
     orbId: "europa",
   },
   {
-    id: "starter-trees",
+    id: "featured-firefly",
+    title: "Flicker's Light",
+    creator: "pixel studio",
+    badge: "E1",
+    subtitle: "Afraid of the Dark",
+    duration: "0:45",
+    accent: "rgba(168, 85, 247, 0.38)",
+    accent2: "rgba(245, 158, 11, 0.22)",
+    poster: "/shows/firefly.jpg",
+    orbId: "firefly",
+  },
+  {
+    id: "featured-dragon",
+    title: "Midnight Bakery",
+    creator: "pixel studio",
+    badge: "E1",
+    subtitle: "Purple Sparks in the Rain",
+    duration: "0:52",
+    accent: "rgba(236, 72, 153, 0.36)",
+    accent2: "rgba(6, 182, 212, 0.24)",
+    poster: "/shows/dragon.jpg",
+    orbId: "dragon",
+  },
+  {
+    id: "featured-trees",
     title: "Secret Life of Trees",
     creator: "pixel studio",
     badge: "E1",
     subtitle: "How Roots Lift Water",
     duration: "0:42",
-    accent: "rgba(245, 158, 11, 0.32)",
-    cardGrad: "from-amber-900 via-emerald-950 to-black",
-    emoji: "🌳",
+    accent: "rgba(16, 185, 129, 0.3)",
+    accent2: "rgba(124, 58, 237, 0.26)",
+    poster: "/shows/trees.jpg",
     orbId: "trees",
   },
 ];
 
-// Asymmetric desktop positions mimicking Cantina's floating constellation
+// Asymmetric 8-left + 8-right positions mirroring Cantina's constellation layout
 const LEFT_ORB_POS = [
-  "top-[14%] left-[12%]",
-  "top-[22%] left-[4%]",
-  "top-[30%] left-[9%]",
-  "top-[49%] left-[5%]",
-  "top-[60%] left-[10%]",
-  "top-[72%] left-[4%]",
+  "top-[11%] left-[14%]",
+  "top-[20%] left-[4.5%]",
+  "top-[28%] left-[10%]",
+  "top-[46%] left-[5.5%]",
+  "top-[56%] left-[12.5%]",
+  "top-[64%] left-[4%]",
+  "top-[74%] left-[11%]",
+  "top-[78%] left-[2.5%]",
 ];
 const RIGHT_ORB_POS = [
-  "top-[16%] right-[11%]",
-  "top-[26%] right-[4%]",
-  "top-[37%] right-[10%]",
-  "top-[50%] right-[5%]",
-  "top-[62%] right-[11%]",
-  "top-[73%] right-[5%]",
+  "top-[15%] right-[13%]",
+  "top-[12%] right-[3.5%]",
+  "top-[31%] right-[9.5%]",
+  "top-[38%] right-[3.5%]",
+  "top-[54%] right-[4%]",
+  "top-[61%] right-[11.5%]",
+  "top-[73%] right-[12%]",
+  "top-[77%] right-[3.5%]",
 ];
+
+const ORB_SIZES: Record<StoryOrb["size"], string> = {
+  sm: "w-11 h-11 xl:w-12 xl:h-12",
+  md: "w-14 h-14 xl:w-[60px] xl:h-[60px]",
+  lg: "w-[62px] h-[62px] xl:w-[72px] xl:h-[72px]",
+};
+
+function cleanShortTitle(raw: string, maxLen = 34): string {
+  const cleaned = raw.replace(/^#+\s*/, "").replace(/^Scene\s+\d+\s*[—-]\s*/i, "").trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  const cut = cleaned.slice(0, maxLen);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 14 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}
 
 export function CreateHomeStudio() {
   const router = useRouter();
@@ -440,7 +530,7 @@ export function CreateHomeStudio() {
   const handleGenerate = async () => {
     setError("");
     if (input.trim().length < 5) {
-      setError("Describe your story or tap a glowing character orb first.");
+      setError("Describe your story or tap a floating character orb first.");
       textareaRef.current?.focus();
       return;
     }
@@ -502,52 +592,49 @@ export function CreateHomeStudio() {
           ? "Auto"
           : THREE_D_OPTIONS.find((o) => o.value === threeDDirection)?.label || "3D";
 
-  // Build combined Shows list: user's real saved projects first, then curated starters
+  // Featured high-art 9:16 shows first (exact Cantina wow factor!), followed by user's real saved projects
   const showItems = [
+    ...FEATURED_SHOWS.map((f) => ({
+      ...f,
+      href: null as string | null,
+    })),
     ...recentProjects.map((p, idx) => {
       const thumb = p.scenes?.find((s) => s.imageUrl)?.imageUrl;
+      const fallbackPosters = ["/shows/firefly.jpg", "/shows/europa.jpg", "/shows/dragon.jpg", "/shows/trees.jpg"];
       const totalDur = Math.max(5, Math.round((p.scenes || []).reduce((acc, s) => acc + (s.durationSec || 5), 0)));
       const mm = Math.floor(totalDur / 60);
       const ss = String(totalDur % 60).padStart(2, "0");
-      const accentPalette = [
-        "rgba(16, 185, 129, 0.32)",
-        "rgba(91, 140, 255, 0.32)",
-        "rgba(245, 158, 11, 0.3)",
-        "rgba(236, 72, 153, 0.28)",
-      ];
       return {
         id: p.id,
-        title: p.title.replace(/^#+\s*/, ""),
-        creator: p.language === "telugu" ? "Telugu" : p.animationMode === "2d" ? "2D Rigged" : "3D Studio",
+        title: cleanShortTitle(p.title, 28),
+        creator: p.language === "telugu" ? "Telugu" : p.animationMode === "2d" ? "2D Rigged" : "Your Studio",
         badge: `${p.scenes?.length || 1}S`,
-        subtitle: p.scenes?.[0]?.title?.replace(/^Scene \d+\s*[—-]\s*/i, "") || "Open in Studio",
+        subtitle: cleanShortTitle(p.scenes?.[0]?.title || "Open in Studio", 32),
         duration: `${mm}:${ss}`,
-        accent: accentPalette[idx % accentPalette.length],
-        cardGrad: "from-slate-800 via-slate-950 to-black",
-        imageUrl: thumb,
-        emoji: p.animationMode === "2d" ? "🎨" : p.animationMode === "realistic_explainer" ? "🔬" : "🎬",
+        accent: idx % 2 === 0 ? "rgba(124, 58, 237, 0.36)" : "rgba(236, 72, 153, 0.32)",
+        accent2: "rgba(6, 182, 212, 0.24)",
+        poster: thumb || fallbackPosters[idx % fallbackPosters.length],
         href: `/studio/${p.id}`,
         orbId: null as string | null,
       };
     }),
-    ...DEMO_SHOWS.map((d) => ({ ...d, imageUrl: undefined as string | undefined, href: null as string | null })),
   ];
 
   const activeShow = showItems[activeShowIdx % showItems.length];
   const nextShow = showItems[(activeShowIdx + 1) % showItems.length];
 
   const activePhrase = ROTATING_PHRASES[phraseIdx];
-  const leftOrbs = STORY_ORBS.slice(0, 6);
-  const rightOrbs = STORY_ORBS.slice(6, 12);
+  const leftOrbs = STORY_ORBS.slice(0, 8);
+  const rightOrbs = STORY_ORBS.slice(8, 16);
 
   return (
     <div className="min-h-screen cantina-canvas text-white relative overflow-x-clip">
-      {/* Minimal Top Navigation Bar (Cantina-inspired) */}
-      <header className="sticky top-0 z-40 h-16 px-4 sm:px-8 flex items-center justify-between bg-[#050708]/75 backdrop-blur-xl border-b border-white/[0.06]">
+      {/* Minimal Top Navigation Bar (Cantina layout, Pixel Paradise purple/fuchsia/cyan theme) */}
+      <header className="sticky top-0 z-40 h-16 px-4 sm:px-8 flex items-center justify-between bg-[#060714]/75 backdrop-blur-xl border-b border-violet-300/[0.08]">
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="text-lg sm:text-xl font-black tracking-tight text-emerald-400 hover:text-emerald-300 transition"
+          className="text-lg sm:text-xl font-black tracking-tight bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent hover:brightness-110 transition"
         >
           pixel paradise
         </button>
@@ -563,15 +650,15 @@ export function CreateHomeStudio() {
         <div className="hidden md:flex items-center gap-2.5">
           <Link
             href="/login"
-            className="px-4 py-2 rounded-full text-sm font-semibold border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] text-white transition"
+            className="px-4 py-2 rounded-full text-sm font-semibold border border-violet-300/20 bg-white/[0.05] hover:bg-violet-500/20 text-white transition"
           >
             Sign In
           </Link>
           <Link
             href="/dashboard"
-            className="px-4 py-2 rounded-full text-sm font-bold bg-white text-black hover:bg-emerald-300 transition"
+            className="px-4 py-2 rounded-full text-sm font-bold bg-white text-[#0b0d1e] hover:bg-fuchsia-200 transition"
           >
-            My Shows
+            Get Started
           </Link>
         </div>
 
@@ -579,7 +666,7 @@ export function CreateHomeStudio() {
           type="button"
           aria-label="Open menu"
           onClick={() => setMobileMenu((v) => !v)}
-          className="md:hidden w-10 h-10 rounded-full border border-white/15 bg-white/[0.05] flex items-center justify-center text-white"
+          className="md:hidden w-10 h-10 rounded-full border border-violet-300/25 bg-white/[0.06] flex items-center justify-center text-white"
         >
           {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -587,7 +674,7 @@ export function CreateHomeStudio() {
 
       {/* Mobile Dropdown Menu */}
       {mobileMenu && (
-        <div className="md:hidden fixed inset-x-3 top-[72px] z-50 rounded-2xl border border-white/15 bg-[#090d0e]/95 backdrop-blur-xl p-4 space-y-2 shadow-2xl">
+        <div className="md:hidden fixed inset-x-3 top-[72px] z-50 rounded-2xl border border-violet-400/25 bg-[#0b0d1e]/95 backdrop-blur-xl p-4 space-y-2 shadow-2xl">
           {[
             { href: "/", label: "Home" },
             { href: "/dashboard", label: "My Shows & Projects" },
@@ -601,7 +688,7 @@ export function CreateHomeStudio() {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenu(false)}
-              className="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/10"
+              className="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-violet-500/20"
             >
               {item.label}
             </Link>
@@ -610,8 +697,8 @@ export function CreateHomeStudio() {
       )}
 
       {/* Full-Viewport Hero Playground */}
-      <section className="relative min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 py-10 sm:py-14">
-        {/* Desktop Floating Inspiration Constellation */}
+      <section className="relative min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 py-10 sm:py-12">
+        {/* Desktop 16-Orb Floating 3D Character Constellation (8 Left + 8 Right) */}
         <div className="hidden lg:block pointer-events-none absolute inset-0 max-w-[1440px] mx-auto">
           {leftOrbs.map((orb, i) => (
             <button
@@ -619,15 +706,15 @@ export function CreateHomeStudio() {
               type="button"
               onClick={() => applyOrb(orb)}
               title={`Try "${orb.label}"`}
-              style={{ animationDelay: `${i * 0.7}s` }}
+              style={{ animationDelay: `${i * 0.65}s` }}
               className={`pointer-events-auto cantina-orb-float absolute ${LEFT_ORB_POS[i]} group`}
             >
               <div
-                className={`w-14 h-14 xl:w-16 xl:h-16 rounded-full bg-gradient-to-br ${orb.gradient} ring-2 ring-white/20 group-hover:ring-emerald-300 shadow-[0_10px_30px_rgba(0,0,0,0.6)] flex items-center justify-center text-2xl xl:text-3xl transition-transform duration-200 group-hover:scale-110`}
+                className={`${ORB_SIZES[orb.size]} rounded-full overflow-hidden ring-2 ring-violet-300/30 group-hover:ring-fuchsia-400 shadow-[0_12px_34px_rgba(3,4,14,0.85)] transition-transform duration-200 group-hover:scale-110`}
               >
-                {orb.emoji}
+                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
               </div>
-              <span className="mt-1.5 block text-[10px] font-semibold text-slate-400 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap">
+              <span className="mt-1 block text-[10px] font-semibold text-violet-200/90 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap drop-shadow">
                 {orb.label}
               </span>
             </button>
@@ -638,25 +725,36 @@ export function CreateHomeStudio() {
               type="button"
               onClick={() => applyOrb(orb)}
               title={`Try "${orb.label}"`}
-              style={{ animationDelay: `${i * 0.8 + 0.3}s` }}
+              style={{ animationDelay: `${i * 0.72 + 0.35}s` }}
               className={`pointer-events-auto cantina-orb-float absolute ${RIGHT_ORB_POS[i]} group`}
             >
               <div
-                className={`w-14 h-14 xl:w-16 xl:h-16 rounded-full bg-gradient-to-br ${orb.gradient} ring-2 ring-white/20 group-hover:ring-emerald-300 shadow-[0_10px_30px_rgba(0,0,0,0.6)] flex items-center justify-center text-2xl xl:text-3xl transition-transform duration-200 group-hover:scale-110`}
+                className={`${ORB_SIZES[orb.size]} rounded-full overflow-hidden ring-2 ring-violet-300/30 group-hover:ring-cyan-300 shadow-[0_12px_34px_rgba(3,4,14,0.85)] transition-transform duration-200 group-hover:scale-110`}
               >
-                {orb.emoji}
+                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
               </div>
-              <span className="mt-1.5 block text-[10px] font-semibold text-slate-400 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap">
+              <span className="mt-1 block text-[10px] font-semibold text-cyan-200/90 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap drop-shadow">
                 {orb.label}
               </span>
             </button>
           ))}
         </div>
 
+        {/* Mobile Corner 3D Orbs (2 above headline, just like Cantina mobile!) */}
+        <div className="flex lg:hidden items-center justify-between w-full max-w-[360px] mb-3 px-2">
+          {[STORY_ORBS[0], STORY_ORBS[8]].map((orb) => (
+            <button key={orb.id} type="button" onClick={() => applyOrb(orb)} title={orb.label}>
+              <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-violet-300/35 shadow-xl">
+                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
+              </div>
+            </button>
+          ))}
+        </div>
+
         {/* Center Hero Headline + Single Glowing Composer */}
         <div className="relative z-10 w-full max-w-[680px] flex flex-col items-center gap-6">
-          <div className="text-center space-y-1">
-            <h1 className="text-3xl sm:text-5xl md:text-[54px] font-bold tracking-tight leading-[1.08] text-white">
+          <div className="text-center space-y-1 px-2">
+            <h1 className="text-[28px] sm:text-5xl md:text-[54px] font-bold tracking-tight leading-[1.08] text-white">
               Imagine a story about
             </h1>
             <button
@@ -665,28 +763,11 @@ export function CreateHomeStudio() {
                 const match = STORY_ORBS.find((o) => o.id === activePhrase.orbId);
                 if (match) applyOrb(match);
               }}
-              className="text-3xl sm:text-5xl md:text-[54px] font-light italic tracking-tight leading-[1.12] text-emerald-400 hover:text-emerald-300 transition cursor-pointer"
+              className="text-[26px] sm:text-5xl md:text-[54px] font-light italic tracking-tight leading-[1.14] bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent hover:brightness-125 transition cursor-pointer"
               title="Tap to load this story idea"
             >
               {activePhrase.text}
             </button>
-          </div>
-
-          {/* Mobile Compact Orb Strip */}
-          <div className="flex lg:hidden items-center gap-2.5 overflow-x-auto max-w-full pb-1 px-1">
-            {STORY_ORBS.slice(0, 7).map((orb) => (
-              <button
-                key={orb.id}
-                type="button"
-                onClick={() => applyOrb(orb)}
-                className="shrink-0 flex flex-col items-center gap-1"
-              >
-                <div className={`w-11 h-11 rounded-full bg-gradient-to-br ${orb.gradient} ring-1 ring-white/25 flex items-center justify-center text-lg shadow-lg`}>
-                  {orb.emoji}
-                </div>
-                <span className="text-[9px] text-slate-400">{orb.label.split(" ")[0]}</span>
-              </button>
-            ))}
           </div>
 
           {/* Above-Composer Quick Pills */}
@@ -695,22 +776,22 @@ export function CreateHomeStudio() {
               <button
                 type="button"
                 onClick={() => setStyleOpen((v) => !v)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/12 text-xs font-semibold text-white hover:bg-white/[0.12] transition"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#11142c]/90 border border-violet-300/20 text-xs font-semibold text-white hover:bg-violet-500/25 transition"
               >
-                <span className="w-4 h-4 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 inline-block" />
+                <img src="/orbs/firefly.jpg" alt="" className="w-4 h-4 rounded-full object-cover" />
                 {modeLabel}
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronDown className="w-3.5 h-3.5 text-violet-300" />
               </button>
 
               <button
                 type="button"
                 onClick={cycleDuration}
                 title="Click to cycle duration"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/12 text-xs font-semibold text-white hover:bg-white/[0.12] transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#11142c]/90 border border-violet-300/20 text-xs font-semibold text-white hover:bg-violet-500/25 transition"
               >
-                <Clock className="w-3.5 h-3.5 text-emerald-300" />
-                {targetDurationSec === 0 ? "Auto" : `${targetDurationSec}s`}
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                <Clock className="w-3.5 h-3.5 text-cyan-300" />
+                {targetDurationSec === 0 ? "45s" : `${targetDurationSec}s`}
+                <ChevronDown className="w-3.5 h-3.5 text-violet-300" />
               </button>
             </div>
 
@@ -721,15 +802,15 @@ export function CreateHomeStudio() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 rows={4}
-                placeholder="Imagine anything. Paste your script or tap a glowing orb to try an idea..."
-                className="w-full bg-transparent text-white placeholder:text-slate-500 text-sm sm:text-base leading-relaxed resize-none focus:outline-none px-1 pt-0.5"
+                placeholder="Imagine anything. Tap a character to add them."
+                className="w-full bg-transparent text-white placeholder:text-slate-400/80 text-sm sm:text-base leading-relaxed resize-none focus:outline-none px-1 pt-0.5"
               />
 
               {/* Inline Reference Video Preview Chip */}
               {refVideo && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.05] border border-emerald-400/25 text-xs">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.06] border border-cyan-400/30 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Film className="w-4 h-4 text-emerald-300 shrink-0" />
+                    <Film className="w-4 h-4 text-cyan-300 shrink-0" />
                     <span className="truncate text-slate-200">
                       Reference: {refVideo.width}×{refVideo.height} • {refVideo.durationSec}s
                     </span>
@@ -749,11 +830,11 @@ export function CreateHomeStudio() {
                       setCastOpen((v) => !v);
                       setStyleOpen(false);
                     }}
-                    title="Pick a quick story or character idea"
+                    title="Pick a character or story starter"
                     className={`w-9 h-9 rounded-full border flex items-center justify-center transition ${
                       castOpen
-                        ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
-                        : "bg-white/[0.05] border-white/12 text-slate-200 hover:bg-white/[0.1]"
+                        ? "bg-violet-500/30 border-fuchsia-400 text-white"
+                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
                     }`}
                   >
                     <AtSign className="w-4 h-4" />
@@ -767,8 +848,8 @@ export function CreateHomeStudio() {
                     }}
                     className={`px-3 h-9 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
                       styleOpen
-                        ? "bg-emerald-500/20 border-emerald-400 text-emerald-200"
-                        : "bg-white/[0.05] border-white/12 text-slate-200 hover:bg-white/[0.1]"
+                        ? "bg-violet-500/30 border-fuchsia-400 text-white"
+                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
                     }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" /> Style
@@ -778,7 +859,7 @@ export function CreateHomeStudio() {
                     type="button"
                     onClick={cycleAspect}
                     title="Cycle aspect ratio"
-                    className="px-3 h-9 rounded-full border border-white/12 bg-white/[0.05] hover:bg-white/[0.1] text-xs font-semibold text-slate-200 transition"
+                    className="px-3 h-9 rounded-full border border-violet-300/20 bg-white/[0.06] hover:bg-violet-500/20 text-xs font-semibold text-slate-200 transition"
                   >
                     {aspectRatio}
                   </button>
@@ -788,8 +869,8 @@ export function CreateHomeStudio() {
                     onClick={() => setShowRefBox((v) => !v)}
                     className={`px-3 h-9 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
                       showRefBox || refVideo
-                        ? "bg-sky-500/20 border-sky-400 text-sky-200"
-                        : "bg-white/[0.05] border-white/12 text-slate-200 hover:bg-white/[0.1]"
+                        ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
+                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
                     }`}
                   >
                     <Upload className="w-3.5 h-3.5" /> Ref
@@ -808,19 +889,17 @@ export function CreateHomeStudio() {
               </div>
             </div>
 
-            {/* Quick Story/Cast Picker Popover */}
+            {/* Quick Character / Story Portrait Picker */}
             {castOpen && (
-              <div className="rounded-2xl border border-white/15 bg-[#090d0e]/95 backdrop-blur-xl p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 shadow-2xl">
-                {STORY_ORBS.map((orb) => (
+              <div className="rounded-2xl border border-violet-400/30 bg-[#0b0d1e]/95 backdrop-blur-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-2xl">
+                {STORY_ORBS.slice(0, 12).map((orb) => (
                   <button
                     key={orb.id}
                     type="button"
                     onClick={() => applyOrb(orb)}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white/[0.04] hover:bg-emerald-500/15 border border-white/10 hover:border-emerald-400/50 text-left text-xs transition"
+                    className="flex items-center gap-2 px-2 py-1.5 rounded-xl bg-white/[0.04] hover:bg-violet-500/20 border border-white/10 hover:border-fuchsia-400/60 text-left text-xs transition"
                   >
-                    <span className={`w-7 h-7 rounded-full bg-gradient-to-br ${orb.gradient} flex items-center justify-center text-sm shrink-0`}>
-                      {orb.emoji}
-                    </span>
+                    <img src={orb.image} alt={orb.label} className="w-8 h-8 rounded-full object-cover ring-1 ring-violet-300/30 shrink-0" />
                     <span className="truncate font-medium text-slate-100">{orb.label}</span>
                   </button>
                 ))}
@@ -829,7 +908,7 @@ export function CreateHomeStudio() {
 
             {/* Collapsible Style & Advanced Settings Drawer */}
             {styleOpen && (
-              <div className="rounded-2xl border border-emerald-400/25 bg-[#090d0e]/95 backdrop-blur-xl p-4 space-y-4 shadow-2xl text-xs">
+              <div className="rounded-2xl border border-violet-400/30 bg-[#0b0d1e]/95 backdrop-blur-xl p-4 space-y-4 shadow-2xl text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white">Studio Direction &amp; Options</span>
                   <button type="button" onClick={() => setStyleOpen(false)} className="text-slate-400 hover:text-white">
@@ -837,7 +916,6 @@ export function CreateHomeStudio() {
                   </button>
                 </div>
 
-                {/* Animation Mode */}
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
@@ -855,8 +933,8 @@ export function CreateHomeStudio() {
                       }}
                       className={`py-2 px-2 rounded-xl border font-semibold transition ${
                         animationMode === m.id
-                          ? "bg-emerald-500/20 border-emerald-400 text-emerald-100"
-                          : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25"
+                          ? "bg-violet-600/35 border-fuchsia-400 text-white"
+                          : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-violet-400/40"
                       }`}
                     >
                       {m.label}
@@ -864,7 +942,6 @@ export function CreateHomeStudio() {
                   ))}
                 </div>
 
-                {/* 3D Visual Direction Chips */}
                 {animationMode !== "2d" && (
                   <div className="flex flex-wrap gap-1.5">
                     {THREE_D_OPTIONS.map((opt) => (
@@ -874,8 +951,8 @@ export function CreateHomeStudio() {
                         onClick={() => setThreeDDirection(opt.value)}
                         className={`px-2.5 py-1 rounded-full border transition ${
                           threeDDirection === opt.value
-                            ? "bg-emerald-500/25 border-emerald-400 text-emerald-100 font-semibold"
-                            : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-white/25"
+                            ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
+                            : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-violet-400/40"
                         }`}
                       >
                         {opt.label}
@@ -887,7 +964,7 @@ export function CreateHomeStudio() {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="space-y-1 text-slate-400">
                     <span>Language</span>
-                    <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="studio-input text-xs py-2 bg-black/60">
+                    <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="studio-input text-xs py-2 bg-[#070918]">
                       <option value="english">English</option>
                       <option value="telugu">Telugu</option>
                       <option value="english_telugu">English + Telugu</option>
@@ -896,7 +973,7 @@ export function CreateHomeStudio() {
                   </label>
                   <label className="space-y-1 text-slate-400">
                     <span>Subtitle Style</span>
-                    <select value={subtitleStyle} onChange={(e) => setSubtitleStyle(e.target.value as CaptionStyle)} className="studio-input text-xs py-2 bg-black/60">
+                    <select value={subtitleStyle} onChange={(e) => setSubtitleStyle(e.target.value as CaptionStyle)} className="studio-input text-xs py-2 bg-[#070918]">
                       <option value="bold_outline">Bold White Outlined</option>
                       <option value="word_highlight">Word Highlight</option>
                       <option value="word_pop">Word-by-Word Pop</option>
@@ -913,7 +990,7 @@ export function CreateHomeStudio() {
                     value={creativeDirection}
                     onChange={(e) => setCreativeDirection(e.target.value)}
                     placeholder="e.g. Dramatic space documentary, Scientific visualization without talking characters..."
-                    className="studio-input text-xs py-2 bg-black/60"
+                    className="studio-input text-xs py-2 bg-[#070918]"
                   />
                 </label>
 
@@ -923,7 +1000,7 @@ export function CreateHomeStudio() {
                       type="checkbox"
                       checked={useExistingCharacters}
                       onChange={(e) => setUseExistingCharacters(e.target.checked)}
-                      className="accent-emerald-400"
+                      className="accent-fuchsia-500"
                     />
                     <span>Continue characters from an existing project (OFF = fresh unique cast)</span>
                   </label>
@@ -931,7 +1008,7 @@ export function CreateHomeStudio() {
                     <select
                       value={sourceCharacterProjectId}
                       onChange={(e) => setSourceCharacterProjectId(e.target.value)}
-                      className="studio-input text-xs py-1.5 bg-black/60"
+                      className="studio-input text-xs py-1.5 bg-[#070918]"
                     >
                       {existingProjects.length === 0 && (
                         <option value="">No prior projects with saved characters</option>
@@ -949,17 +1026,17 @@ export function CreateHomeStudio() {
 
             {/* Collapsible Reference Video Upload Drawer */}
             {showRefBox && (
-              <div className="rounded-2xl border border-dashed border-sky-400/35 bg-[#090d0e]/95 p-4 space-y-3 text-xs shadow-2xl">
+              <div className="rounded-2xl border border-dashed border-cyan-400/35 bg-[#0b0d1e]/95 p-4 space-y-3 text-xs shadow-2xl">
                 {!refVideo ? (
-                  <label className="flex flex-col items-center justify-center py-4 px-4 rounded-xl border border-white/12 bg-black/40 hover:border-sky-400/60 cursor-pointer transition text-center gap-1.5">
+                  <label className="flex flex-col items-center justify-center py-4 px-4 rounded-xl border border-white/12 bg-[#070918] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
                     {refUploading ? (
                       <>
-                        <Loader2 className="w-5 h-5 animate-spin text-sky-300" />
-                        <span className="text-sky-200">Analyzing with FFprobe &amp; extracting keyframes...</span>
+                        <Loader2 className="w-5 h-5 animate-spin text-cyan-300" />
+                        <span className="text-cyan-200">Analyzing with FFprobe &amp; extracting keyframes...</span>
                       </>
                     ) : (
                       <>
-                        <Upload className="w-5 h-5 text-sky-300" />
+                        <Upload className="w-5 h-5 text-cyan-300" />
                         <span className="font-semibold text-white">Upload optional reference video (MP4, MOV, WEBM)</span>
                       </>
                     )}
@@ -989,7 +1066,7 @@ export function CreateHomeStudio() {
                           type="button"
                           onClick={() => setRefStrength(st)}
                           className={`px-2 py-0.5 rounded-full capitalize border ${
-                            refStrength === st ? "bg-sky-500/25 border-sky-400 text-sky-100" : "bg-white/[0.04] border-white/10 text-slate-400"
+                            refStrength === st ? "bg-cyan-500/25 border-cyan-400 text-cyan-100" : "bg-white/[0.04] border-white/10 text-slate-400"
                           }`}
                         >
                           {st}
@@ -1003,7 +1080,7 @@ export function CreateHomeStudio() {
                             type="checkbox"
                             checked={refFollow[key]}
                             onChange={(e) => setRefFollow((prev) => ({ ...prev, [key]: e.target.checked }))}
-                            className="accent-emerald-400"
+                            className="accent-fuchsia-500"
                           />
                           {label}
                         </label>
@@ -1023,10 +1100,10 @@ export function CreateHomeStudio() {
             )}
 
             {stages && (
-              <div className="rounded-2xl border border-emerald-500/35 bg-[#081210]/95 p-4 space-y-2.5 text-xs">
+              <div className="rounded-2xl border border-violet-400/35 bg-[#0e1028]/95 p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-white inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    <CheckCircle2 className="w-4 h-4 text-cyan-300" />
                     Production Plan Ready — Opening Studio...
                   </span>
                   {createdProjectId && (
@@ -1039,52 +1116,65 @@ export function CreateHomeStudio() {
                   {stages.slice(0, 6).map((st) => (
                     <div key={st.key} className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5">
                       <div className="font-semibold text-white truncate">{st.label}</div>
-                      <div className="text-[10px] text-emerald-300 capitalize">{st.status.replace(/_/g, " ")}</div>
+                      <div className="text-[10px] text-fuchsia-300 capitalize">{st.status.replace(/_/g, " ")}</div>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            <p className="text-center text-[11px] text-slate-500 leading-relaxed pt-1">
-              Unique characters &amp; shots created per script automatically — free AI frames, English &amp; Telugu MP3 voices, and MP4 export included (₹0, no card).
+            <p className="text-center text-[11px] text-slate-400/80 leading-relaxed pt-1">
+              Unique characters &amp; shots created automatically per script — free AI frames, English &amp; Telugu MP3 voices, and MP4 export included (₹0).
             </p>
           </div>
+        </div>
+
+        {/* Mobile Bottom Corner Orbs (matching Cantina mobile layout!) */}
+        <div className="flex lg:hidden items-center justify-between w-full max-w-[360px] mt-4 px-2">
+          {[STORY_ORBS[10], STORY_ORBS[7]].map((orb) => (
+            <button key={orb.id} type="button" onClick={() => applyOrb(orb)} title={orb.label}>
+              <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-fuchsia-400/35 shadow-xl">
+                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
+              </div>
+            </button>
+          ))}
         </div>
 
         {/* Bottom Scroll Cue */}
         <button
           type="button"
           onClick={() => showsRef.current?.scrollIntoView({ behavior: "smooth" })}
-          className="relative z-10 mt-10 flex flex-col items-center gap-2 text-xs font-medium text-slate-300 hover:text-white transition"
+          className="relative z-10 mt-8 sm:mt-10 flex flex-col items-center gap-2 text-xs font-medium text-slate-300 hover:text-white transition"
         >
           <span>Click to browse shows</span>
-          <span className="w-9 h-9 rounded-full bg-emerald-400 text-black flex items-center justify-center shadow-[0_0_24px_rgba(52,211,153,0.55)] hover:scale-110 transition">
+          <span className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white flex items-center justify-center shadow-[0_0_26px_rgba(192,38,211,0.55)] hover:scale-110 transition">
             <ArrowDown className="w-4 h-4" />
           </span>
         </button>
       </section>
 
-      {/* Cantina-Style Full-Bleed Shows Carousel */}
+      {/* Full-Bleed 9:16 Shows Carousel (Cantina replica with Pixel Paradise ambient glow) */}
       <section
         ref={showsRef}
         id="shows"
-        className="relative min-h-[90vh] flex flex-col items-center justify-center px-4 py-16 overflow-hidden border-t border-white/[0.06]"
+        className="relative min-h-[92vh] flex flex-col items-center justify-center px-4 py-16 overflow-hidden border-t border-violet-300/[0.08]"
       >
         {/* Dynamic Ambient Blurred Wash */}
         <div
           className="pointer-events-none absolute inset-0 transition-all duration-700"
           style={{
-            background: `radial-gradient(circle at 50% 50%, ${activeShow.accent} 0%, rgba(5,7,8,0.92) 62%, #050708 100%)`,
+            background: `radial-gradient(circle at 46% 50%, ${activeShow.accent} 0%, ${activeShow.accent2} 34%, rgba(6,7,20,0.96) 70%, #060714 100%)`,
           }}
         />
 
         <div className="relative z-10 w-full max-w-4xl flex flex-col items-center gap-7">
           {/* Show Header */}
           <div className="flex items-center gap-3">
-            <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${activeShow.cardGrad} border border-white/20 flex items-center justify-center text-xl shadow-xl`}>
-              {activeShow.emoji}
-            </div>
+            <img
+              src={activeShow.poster}
+              alt={activeShow.title}
+              className="w-12 h-12 rounded-xl object-cover border border-white/25 shadow-xl"
+            />
             <div className="text-left">
               <div className="text-lg sm:text-xl font-bold text-white leading-tight">{activeShow.title}</div>
               <div className="text-xs text-slate-300">
@@ -1094,7 +1184,7 @@ export function CreateHomeStudio() {
           </div>
 
           {/* Centered Active 9:16 Card + Dimmed Next Preview Card */}
-          <div className="flex items-center justify-center gap-5 w-full">
+          <div className="flex items-center justify-center gap-6 w-full">
             <button
               type="button"
               onClick={() => {
@@ -1106,26 +1196,20 @@ export function CreateHomeStudio() {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }
               }}
-              className="relative w-[260px] sm:w-[300px] aspect-[9/16] rounded-[26px] overflow-hidden border border-white/20 shadow-[0_30px_80px_rgba(0,0,0,0.75)] group text-left transition-transform duration-300 hover:scale-[1.02]"
+              className="relative w-[268px] sm:w-[308px] aspect-[9/16] rounded-[26px] overflow-hidden border border-violet-300/25 shadow-[0_32px_90px_rgba(0,0,0,0.8)] group text-left transition-transform duration-300 hover:scale-[1.02]"
             >
-              {activeShow.imageUrl ? (
-                <img src={activeShow.imageUrl} alt={activeShow.title} className="absolute inset-0 w-full h-full object-cover" />
-              ) : (
-                <div className={`absolute inset-0 bg-gradient-to-b ${activeShow.cardGrad} flex items-center justify-center text-7xl`}>
-                  {activeShow.emoji}
-                </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent" />
-              <span className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md border border-white/20 flex items-center justify-center text-white group-hover:bg-emerald-400 group-hover:text-black transition">
+              <img src={activeShow.poster} alt={activeShow.title} className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#060714]/92 via-transparent to-black/20" />
+              <span className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md border border-white/25 flex items-center justify-center text-white group-hover:bg-gradient-to-r group-hover:from-violet-500 group-hover:to-fuchsia-500 transition">
                 <Play className="w-4 h-4 fill-current ml-0.5" />
               </span>
               <div className="absolute inset-x-4 bottom-4 space-y-1.5">
-                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-white">
+                <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-violet-600/45 backdrop-blur-md border border-white/20 text-white">
                   {activeShow.badge}
                 </span>
-                <div className="text-base font-extrabold text-white line-clamp-2">{activeShow.subtitle}</div>
-                <div className="text-[11px] text-slate-300 flex items-center justify-between">
-                  <span>{activeShow.href ? "Open in Studio" : "Try this starter"}</span>
+                <div className="text-base font-extrabold text-white leading-snug">{activeShow.subtitle}</div>
+                <div className="text-[11px] text-slate-200 flex items-center justify-between">
+                  <span>{activeShow.href ? "Open in Studio" : "Try this story"}</span>
                   <span>{activeShow.duration}</span>
                 </div>
               </div>
@@ -1135,21 +1219,15 @@ export function CreateHomeStudio() {
             <button
               type="button"
               onClick={() => setActiveShowIdx((i) => (i + 1) % showItems.length)}
-              className="hidden sm:block relative w-[200px] aspect-[9/16] rounded-[22px] overflow-hidden border border-white/12 opacity-60 hover:opacity-90 transition text-left"
+              className="hidden sm:block relative w-[205px] aspect-[9/16] rounded-[22px] overflow-hidden border border-violet-300/15 opacity-60 hover:opacity-95 transition text-left"
             >
-              {nextShow.imageUrl ? (
-                <img src={nextShow.imageUrl} alt={nextShow.title} className="absolute inset-0 w-full h-full object-cover" />
-              ) : (
-                <div className={`absolute inset-0 bg-gradient-to-b ${nextShow.cardGrad} flex items-center justify-center text-5xl`}>
-                  {nextShow.emoji}
-                </div>
-              )}
-              <div className="absolute inset-0 bg-black/45" />
+              <img src={nextShow.poster} alt={nextShow.title} className="absolute inset-0 w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-[#060714]/50" />
               <div className="absolute inset-x-3 bottom-3 space-y-1">
-                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">
+                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-white">
                   {nextShow.badge}
                 </span>
-                <div className="text-xs font-bold text-white line-clamp-2">{nextShow.title}</div>
+                <div className="text-xs font-bold text-white leading-snug">{nextShow.title}</div>
               </div>
             </button>
           </div>
@@ -1157,10 +1235,10 @@ export function CreateHomeStudio() {
           <button
             type="button"
             onClick={() => setActiveShowIdx((i) => (i + 1) % showItems.length)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/15 bg-black/45 backdrop-blur-md text-xs font-semibold text-white hover:bg-white/10 transition"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-violet-300/20 bg-black/45 backdrop-blur-md text-xs font-semibold text-white hover:bg-violet-500/25 transition"
           >
             Next show
-            <span className="w-5 h-5 rounded-full bg-white text-black flex items-center justify-center">
+            <span className="w-5 h-5 rounded-full bg-white text-[#060714] flex items-center justify-center">
               <ChevronDown className="w-3.5 h-3.5" />
             </span>
           </button>
@@ -1168,13 +1246,13 @@ export function CreateHomeStudio() {
       </section>
 
       {/* Bottom Conversion CTA & Minimal Footer */}
-      <footer className="relative z-10 border-t border-white/[0.06] bg-[#050708] px-6 py-16 text-center space-y-8">
+      <footer className="relative z-10 border-t border-violet-300/[0.08] bg-[#060714] px-6 py-16 text-center space-y-8">
         <div className="max-w-xl mx-auto space-y-3">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Create your own shows
+            Watch more on Pixel Paradise
           </h2>
           <p className="text-sm text-slate-400">
-            Every story, every unique character, free frames, English &amp; Telugu MP3 voices, and real MP4 export.
+            Every story, every unique character, free AI frames, English &amp; Telugu MP3 voices, and the tools to make your own.
           </p>
           <div className="pt-2">
             <button
@@ -1183,20 +1261,20 @@ export function CreateHomeStudio() {
                 window.scrollTo({ top: 0, behavior: "smooth" });
                 textareaRef.current?.focus();
               }}
-              className="px-7 py-3.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-black text-sm font-extrabold shadow-[0_0_32px_rgba(52,211,153,0.4)] transition inline-flex items-center gap-2"
+              className="cantina-cta px-8 py-3.5 rounded-full text-white text-sm font-extrabold inline-flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4" /> Start Creating Free
             </button>
           </div>
         </div>
 
-        <div className="max-w-6xl mx-auto pt-8 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="max-w-6xl mx-auto pt-8 border-t border-violet-300/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span>© 2026 Pixel Paradise AI Studio</span>
           <div className="flex items-center gap-5">
-            <Link href="/dashboard" className="hover:text-slate-300 transition">My Shows</Link>
-            <Link href="/studio" className="hover:text-slate-300 transition">Studio</Link>
-            <Link href="/voices" className="hover:text-slate-300 transition">Voices</Link>
-            <Link href="/settings" className="hover:text-slate-300 transition">Settings</Link>
+            <Link href="/dashboard" className="hover:text-violet-300 transition">My Shows</Link>
+            <Link href="/studio" className="hover:text-violet-300 transition">Studio</Link>
+            <Link href="/voices" className="hover:text-violet-300 transition">Voices</Link>
+            <Link href="/settings" className="hover:text-violet-300 transition">Settings</Link>
           </div>
         </div>
       </footer>

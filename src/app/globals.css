@@ -300,48 +300,58 @@ input[type="checkbox"]:checked {
 }
 
 /* ============================================================================
-   Cantina-Inspired Obsidian Creator Canvas
+   Pixel Paradise × Cantina-Layout Creator Canvas (Dark Navy / Purple / Cyan)
    ============================================================================ */
 .cantina-canvas {
-  background-color: #050708;
+  background-color: #060714;
   background-image:
-    radial-gradient(circle at 50% 34%, rgba(16, 185, 129, 0.12) 0%, rgba(5, 7, 8, 0) 48%),
-    radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px;
+    radial-gradient(circle at 50% 34%, rgba(124, 58, 237, 0.2) 0%, rgba(236, 72, 153, 0.08) 26%, rgba(6, 7, 20, 0) 56%),
+    radial-gradient(circle at 12% 20%, rgba(6, 182, 212, 0.1) 0%, transparent 40%),
+    radial-gradient(circle at 88% 78%, rgba(192, 38, 211, 0.12) 0%, transparent 40%),
+    radial-gradient(rgba(167, 139, 250, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
 }
 
 .cantina-composer {
-  background: rgba(8, 12, 13, 0.92);
-  border: 1px solid rgba(52, 211, 153, 0.28);
+  background: rgba(11, 13, 30, 0.9);
+  border: 1px solid rgba(167, 139, 250, 0.36);
   box-shadow:
-    0 0 0 1px rgba(16, 185, 129, 0.08),
-    0 -10px 44px -16px rgba(16, 185, 129, 0.28),
-    0 24px 64px rgba(0, 0, 0, 0.65);
+    0 0 0 1px rgba(139, 92, 246, 0.1),
+    0 -12px 48px -14px rgba(168, 85, 247, 0.38),
+    0 24px 68px rgba(3, 4, 14, 0.78);
   transition: border-color 220ms ease, box-shadow 220ms ease;
 }
 
 .cantina-composer:focus-within {
-  border-color: rgba(52, 211, 153, 0.65);
+  border-color: rgba(232, 121, 249, 0.7);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.25),
-    0 0 56px -10px rgba(16, 185, 129, 0.38),
-    0 24px 70px rgba(0, 0, 0, 0.72);
+    0 0 0 1px rgba(192, 132, 252, 0.32),
+    0 0 60px -10px rgba(192, 38, 211, 0.42),
+    0 26px 76px rgba(3, 4, 14, 0.85);
 }
 
 .cantina-cta {
-  background: linear-gradient(95deg, #5b8cff 0%, #14b8a6 58%, #10b981 100%);
-  box-shadow: 0 8px 28px rgba(16, 185, 129, 0.3);
+  background: linear-gradient(95deg, #7c3aed 0%, #c026d3 52%, #06b6d4 100%);
+  box-shadow: 0 8px 30px rgba(168, 85, 247, 0.4);
   transition: transform 180ms var(--pp-ease-spring), box-shadow 180ms ease, filter 180ms ease;
 }
 
 .cantina-cta:hover:not(:disabled) {
   transform: translateY(-1px) scale(1.02);
-  box-shadow: 0 12px 34px rgba(16, 185, 129, 0.45);
-  filter: brightness(1.06);
+  box-shadow: 0 12px 36px rgba(192, 38, 211, 0.55);
+  filter: brightness(1.08);
 }
 
 .cantina-cta:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @keyframes cantinaFloat {
