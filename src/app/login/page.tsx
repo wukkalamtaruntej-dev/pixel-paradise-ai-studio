@@ -212,7 +212,7 @@ function LoginForm() {
               Create Stories. Bring Characters to Life.
             </h2>
             <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
-              Sign in to sync projects, your Character Bible, English &amp; Telugu voices, and FFmpeg exports securely with Supabase Auth.
+              Sign in to sync your video projects, English &amp; Telugu voices, and FFmpeg exports securely with Supabase Auth.
             </p>
             <div className="flex flex-wrap gap-2 pt-2 text-xs text-violet-100/90">
               <span className="px-2.5 py-1 rounded-full bg-black/40 border border-white/15">Google OAuth</span>

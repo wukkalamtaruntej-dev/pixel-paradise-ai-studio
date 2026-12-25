@@ -24,7 +24,6 @@ import { AppShell } from "@/components/AppShell";
 import { ProviderNotice, StatusBadge } from "@/components/StatusBadge";
 import type {
   AudioTrack,
-  Character,
   ExportJob,
   LanguageCode,
   MediaJob,
@@ -38,7 +37,6 @@ type TabKey = "story" | "scenes" | "voices" | "mix" | "export";
 
 export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
-  const [characters, setCharacters] = useState<Character[]>([]);
   const [tracks, setTracks] = useState<AudioTrack[]>([]);
   const [mediaJobs, setMediaJobs] = useState<MediaJob[]>([]);
   const [exportJobs, setExportJobs] = useState<ExportJob[]>([]);
@@ -55,7 +53,6 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   const [genre, setGenre] = useState("Adventure");
   const [moral, setMoral] = useState("");
   const [rawScript, setRawScript] = useState("");
-  const [selectedCharIds, setSelectedCharIds] = useState<string[]>([]);
 
   // Export options
   const [resolution, setResolution] = useState<"720p" | "1080p">("720p");
@@ -69,9 +66,8 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
   };
 
   const loadAll = useCallback(async () => {
-    const [pRes, cRes, lRes] = await Promise.all([
+    const [pRes, lRes] = await Promise.all([
       fetch(`/api/projects/${projectId}`),
-      fetch("/api/characters"),
       fetch("/api/library"),
     ]);
     if (!pRes.ok) {
@@ -79,20 +75,17 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
       return;
     }
     const pData = await pRes.json();
-    const cData = await cRes.json();
     const lData = await lRes.json();
     const proj: Project = pData.project;
     setProject(proj);
     setMediaJobs(pData.mediaJobs || []);
     setExportJobs(pData.exportJobs || []);
-    setCharacters(cData.characters || []);
     setTracks(lData.tracks || []);
     setAudience(proj.script?.audience || "General / YouTube");
     setDurationSec(proj.script?.durationSec || 45);
     setGenre(proj.script?.genre || "Adventure");
     setMoral(proj.script?.moral || "");
     setRawScript(proj.script?.rawText || "");
-    setSelectedCharIds(proj.characterIds || []);
     const runningExp = (pData.exportJobs || []).find(
       (j: ExportJob) => j.status === "queued" || j.status === "running"
     );
@@ -158,7 +151,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
           language: project.language,
           genre,
           moral,
-          characterIds: selectedCharIds,
+          characterIds: [],
           rawScript,
         }),
       });
@@ -500,35 +493,9 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
                 <input value={moral} onChange={(e) => setMoral(e.target.value)} className="studio-input" placeholder="e.g. Kindness makes every journey brighter" />
               </label>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-300">Cast Characters (Character Bible)</span>
-                  <Link href="/characters" className="text-xs text-violet-300 hover:underline">Manage</Link>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {characters.map((c) => {
-                    const active = selectedCharIds.includes(c.id);
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() =>
-                          setSelectedCharIds((prev) =>
-                            active ? prev.filter((x) => x !== c.id) : [...prev, c.id]
-                          )
-                        }
-                        className={`px-3 py-1.5 rounded-full text-xs border transition ${
-                          active
-                            ? "bg-violet-600/35 border-violet-400 text-white"
-                            : "bg-[#0a0d24] border-[#2c3364] text-slate-300"
-                        }`}
-                      >
-                        {c.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <p className="text-xs text-slate-400 rounded-xl border border-[#252b54] bg-[#0a0d24]/70 px-3 py-2.5 leading-relaxed">
+                No separate character setup needed — describe any character directly inside each scene&apos;s description or prompt.
+              </p>
             </div>
 
             <div className="lg:col-span-7 studio-card rounded-2xl p-5 space-y-4">

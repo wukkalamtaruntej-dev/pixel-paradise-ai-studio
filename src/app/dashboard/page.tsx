@@ -10,7 +10,6 @@ import {
   Plus,
   Sparkles,
   Trash2,
-  Users,
   Video,
   X,
 } from "lucide-react";
@@ -21,7 +20,6 @@ import type { AspectRatio, LanguageCode, Project, VisualStyle } from "@/types/st
 export default function DashboardPage() {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>([]);
-  const [charCount, setCharCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [openModal, setOpenModal] = useState(false);
 
@@ -36,14 +34,9 @@ export default function DashboardPage() {
   async function load() {
     setLoading(true);
     try {
-      const [pRes, cRes] = await Promise.all([
-        fetch("/api/projects"),
-        fetch("/api/characters"),
-      ]);
+      const pRes = await fetch("/api/projects");
       const pData = await pRes.json();
-      const cData = await cRes.json();
       setProjects(pData.projects || []);
-      setCharCount((cData.characters || []).length);
     } finally {
       setLoading(false);
     }
@@ -101,7 +94,7 @@ export default function DashboardPage() {
                 Pixel Paradise AI Studio
               </h1>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Turn any English or Telugu script into photorealistic 35mm videos or 3D cartoon episodes with Character Bible consistency, AI voiceover, lip-sync adapters, licensed audio mixing, and real FFmpeg MP4 export.
+                Turn any English or Telugu script into photorealistic 35mm videos or viral 9:16 Shorts by describing characters directly inside each scene, with AI voiceover, audio mixing, and real FFmpeg MP4 export.
               </p>
             </div>
             <button
@@ -120,11 +113,10 @@ export default function DashboardPage() {
         </section>
 
         {/* Quick Stats */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[
             { label: "Total Projects", value: projects.length, icon: Film, color: "text-violet-300" },
             { label: "Total Scenes", value: totalScenes, icon: Video, color: "text-cyan-300" },
-            { label: "Saved Characters", value: charCount, icon: Users, color: "text-pink-300" },
             { label: "Active Mode", value: "₹0 Local", icon: Clock, color: "text-amber-300" },
           ].map((stat) => (
             <div key={stat.label} className="studio-card rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:-translate-y-1 group cursor-default">

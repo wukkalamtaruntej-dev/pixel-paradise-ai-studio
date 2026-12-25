@@ -38,7 +38,7 @@ export default function SettingsPage() {
             Nothing is broken — your studio is already working at ₹0!
           </div>
           <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-            <strong>FFmpeg MP4 export</strong>, Smart Script Splitter, Character Bible, 6 photorealistic backdrops, manual uploads, and live English/Telugu voice previews are already active with zero keys. The items marked <strong>Optional</strong> below are external AI/cloud add-ons you only need to add if you want paid API automation.
+            <strong>FFmpeg MP4 export</strong>, Smart Script Splitter, viral Shorts presets, 6 photorealistic backdrops, manual uploads, and live English/Telugu voice previews are already active with zero keys. The items marked <strong>Optional</strong> below are external AI/cloud add-ons you only need to add if you want paid API automation.
           </p>
         </div>
 
