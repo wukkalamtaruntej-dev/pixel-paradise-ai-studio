@@ -1,4 +1,5 @@
 import type { Character, LanguageCode, VisualStyle } from "@/types/studio";
+import { GEMINI_SAFETY_SETTINGS } from "../safety";
 
 export class NeedsConfigurationError extends Error {
   envVars: string[];
@@ -96,6 +97,7 @@ ${params.userNotes ? `Extra notes/draft from user:\n${params.userNotes}` : ""}`;
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: `Write a complete script titled "${params.title}".` }] }],
       systemInstruction: { parts: [{ text: systemPrompt }] },
+      safetySettings: GEMINI_SAFETY_SETTINGS,
       generationConfig: { responseMimeType: "application/json", temperature: 0.7 },
     }),
   });

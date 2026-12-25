@@ -4,6 +4,7 @@ import { NeedsConfigurationError } from "@/lib/providers/llm";
 import { imageGenerateSchema } from "@/lib/schemas";
 import { resolveAssetUrlToLocalPath, saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { applySafetyToImagePrompt, checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
@@ -11,6 +12,10 @@ export async function POST(req: Request) {
     const parsed = imageGenerateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid image request." }, { status: 400 });
+    }
+    const safety = checkContentSafety(parsed.data.prompt);
+    if (!safety.safe) {
+      return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
     }
     const db = readDb();
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
@@ -43,10 +48,11 @@ export async function POST(req: Request) {
       scene.continuityNotes ? `Continuity: ${scene.continuityNotes}` : "",
     ].filter(Boolean);
 
-    const promptUsed = promptParts.join(" ");
-    const negativePrompt =
+    const rawPrompt = promptParts.join(" ");
+    const rawNegative =
       scene.negativePrompt ||
       "flat 2D illustration, paper-cutout, static slideshow, inconsistent character, distorted face, extra limbs, random color changes, watermark";
+    const { prompt: promptUsed, negativePrompt } = applySafetyToImagePrompt(rawPrompt, rawNegative);
 
     const result = await generateSceneImages({
       prompt: promptUsed,

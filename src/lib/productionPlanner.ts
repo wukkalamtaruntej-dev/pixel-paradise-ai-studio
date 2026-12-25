@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { z } from "zod";
 import { parseScriptLocally } from "./scriptParser";
+import { GEMINI_SAFETY_SETTINGS, SAFE_NEGATIVE_PROMPT, SAFE_PROMPT_SUFFIX } from "./safety";
 import type {
   AnimationEngine,
   AnimationMode,
@@ -117,7 +118,7 @@ export interface ProductionPlanResult {
 }
 
 const ANTI_2D_3D_NEGATIVE =
-  "flat 2D illustration, paper-cutout animation, sticker-style characters, static slideshow, repetitive character faces, identical clothing across unrelated videos, repeated generic park or classroom background, generic talking heads, frozen poses, extra limbs, distorted faces, flickering, random color changes, text artifacts, watermark, copyrighted franchise characters";
+  `flat 2D illustration, paper-cutout animation, sticker-style characters, static slideshow, repetitive character faces, identical clothing across unrelated videos, repeated generic park or classroom background, generic talking heads, frozen poses, extra limbs, distorted faces, flickering, random color changes, text artifacts, watermark, copyrighted franchise characters, ${SAFE_NEGATIVE_PROMPT}`;
 
 const SHOT_SEQUENCE = [
   { shot: "establishing wide shot", camera: "slow aerial crane descend revealing full depth and foreground framing" },
@@ -1034,7 +1035,7 @@ Rules:
   ]
 }
 
-Keep dialogue wording faithful to the script. Match duration_seconds between 3 and 12.
+Keep dialogue wording faithful to the script. Match duration_seconds between 3 and 12. Always keep characters and scenes ${SAFE_PROMPT_SUFFIX} (zero nudity, zero sexually explicit or revealing content).
 
 SCRIPT:
 ${params.input}`;
@@ -1050,6 +1051,7 @@ ${params.input}`;
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: userPrompt }] }],
           systemInstruction: { parts: [{ text: systemPrompt }] },
+          safetySettings: GEMINI_SAFETY_SETTINGS,
           generationConfig: {
             responseMimeType: "application/json",
             temperature: attempt === 0 ? 0.75 : 0.35,

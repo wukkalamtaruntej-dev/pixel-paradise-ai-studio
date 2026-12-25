@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pickDemoBackdrop, splitScriptLocally } from "@/lib/prompts";
 import { generateStoryWithLLM, NeedsConfigurationError } from "@/lib/providers/llm";
 import { storyGenerateSchema } from "@/lib/schemas";
+import { checkContentSafety } from "@/lib/safety";
 import { newId, readDb, writeDb } from "@/lib/store";
 
 export async function POST(req: Request) {
@@ -11,6 +12,13 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid story request.", issues: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+    const safety = checkContentSafety(parsed.data.title, parsed.data.rawScript, parsed.data.moral);
+    if (!safety.safe) {
+      return NextResponse.json(
+        { status: "blocked_safety", error: safety.reason || "Unsafe content blocked." },
         { status: 400 }
       );
     }

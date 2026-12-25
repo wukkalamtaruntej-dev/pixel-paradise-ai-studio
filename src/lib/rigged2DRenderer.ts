@@ -16,6 +16,18 @@ export interface RenderFrameParams {
   isPlaying: boolean;
   captionStyle: CaptionStyle;
   uploadedMedia?: HTMLImageElement | HTMLVideoElement | null;
+  lipOpenLevel?: number; // 0..1 audio-driven lip movement amplitude
+}
+
+/**
+ * Natural multi-syllable speech cadence used when no live MP3 analyser level is active.
+ */
+export function sampleSpeechCadence(clock: number, active: boolean): number {
+  if (!active) return 0;
+  // Combine two frequencies + short phrase pauses so lips feel conversational rather than robotic
+  const phraseGate = Math.sin(clock * 2.1) > -0.68 ? 1 : 0.12;
+  const syllable = Math.abs(Math.sin(clock * 11.5) * 0.68 + Math.sin(clock * 19.3) * 0.32);
+  return Math.min(1, Math.max(0, syllable * phraseGate));
 }
 
 function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -166,7 +178,8 @@ function drawFace(
   expression: string,
   talking: boolean,
   clock: number,
-  lineW: number
+  lineW: number,
+  lipOpenLevel?: number
 ) {
   const blinking = Math.sin(clock * 1.45) > 0.965;
   const lookX = Math.sin(clock * 0.9) * r * 0.08;
@@ -219,22 +232,55 @@ function drawFace(
   ctx.ellipse(cx + eyeOffset * 1.15, eyeY + eyeR * 1.5, eyeR * 0.55, eyeR * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Talking mouth animation (viseme-like open/closed cycle)
+  // Audio-reactive viseme mouth shapes (closed smile, parted, rounded "O", wide-open w/ teeth & tongue)
   const my = cy + r * 0.36;
-  const openAmt = talking ? Math.abs(Math.sin(clock * 14)) * r * 0.22 + r * 0.04 : 0;
-  ctx.fillStyle = "#7f1d1d";
+  const openNorm = talking
+    ? typeof lipOpenLevel === "number"
+      ? Math.min(1, Math.max(0, lipOpenLevel))
+      : sampleSpeechCadence(clock, true)
+    : 0;
   ctx.strokeStyle = "#1e1b2e";
   ctx.lineWidth = Math.max(2, lineW * 0.8);
-  if (talking && openAmt > r * 0.06) {
+
+  if (talking && openNorm >= 0.08) {
+    const mw =
+      openNorm >= 0.65
+        ? r * 0.28
+        : openNorm >= 0.34
+          ? r * (Math.sin(clock * 7.5) > 0.2 ? 0.17 : 0.23) // alternate rounded "O" & mid-vowel
+          : r * 0.21;
+    const mh = Math.max(r * 0.055, openNorm * r * 0.24);
+
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(cx, my, r * 0.22, openAmt, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, my, mw, mh, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#5b1118";
     ctx.fill();
+    ctx.clip();
+
+    // Upper teeth highlight on wider visemes
+    if (openNorm >= 0.42) {
+      ctx.fillStyle = "#fff8f1";
+      ctx.fillRect(cx - mw, my - mh, mw * 2, mh * 0.42);
+    }
+    // Warm tongue curve on mid/open visemes
+    if (openNorm >= 0.34) {
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.ellipse(cx, my + mh * 0.72, mw * 0.72, mh * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.ellipse(cx, my, mw, mh, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else if (expression === "sad") {
     ctx.beginPath();
     ctx.arc(cx, my + r * 0.14, r * 0.2, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
   } else if (expression === "surprised") {
+    ctx.fillStyle = "#5b1118";
     ctx.beginPath();
     ctx.arc(cx, my, r * 0.14, 0, Math.PI * 2);
     ctx.fill();
@@ -255,7 +301,8 @@ function drawTalkingTreeCharacter(
   talking: boolean,
   clock: number,
   lineW: number,
-  hasCutaway: boolean
+  hasCutaway: boolean,
+  lipOpenLevel?: number
 ) {
   const sway = Math.sin(clock * 1.5) * 4 * scale;
   const trunkW = 88 * scale;
@@ -377,7 +424,7 @@ function drawTalkingTreeCharacter(
   });
 
   // Inner canopy face when no cutaway covers trunk, else face sits cleanly on crown
-  drawFace(ctx, cx + sway, hasCutaway ? cy - 22 * scale : groundY - trunkH * 0.58, 42 * scale, expression, talking, clock, lineW);
+  drawFace(ctx, cx + sway, hasCutaway ? cy - 22 * scale : groundY - trunkH * 0.58, 42 * scale, expression, talking, clock, lineW, lipOpenLevel);
   ctx.restore();
 }
 
@@ -391,7 +438,8 @@ function drawHumanoidOrAnimal(
   gesture: string,
   talking: boolean,
   clock: number,
-  lineW: number
+  lineW: number,
+  lipOpenLevel?: number
 ) {
   const bob = Math.sin(clock * 2.8) * 3.5 * scale;
   const primary = ch.primaryColor || "#6366f1";
@@ -424,15 +472,37 @@ function drawHumanoidOrAnimal(
     ctx.beginPath();
     ctx.arc(cx, by + 9 * scale, 20 * scale, 0, Math.PI * 2);
     ctx.fill();
-    // Beak
-    const open = talking ? Math.abs(Math.sin(clock * 14)) * 7 * scale : 0;
+    // Audio-reactive beak opening
+    const beakOpenNorm = talking
+      ? typeof lipOpenLevel === "number"
+        ? Math.min(1, Math.max(0, lipOpenLevel))
+        : sampleSpeechCadence(clock, true)
+      : 0;
+    const open = beakOpenNorm * 9.5 * scale;
+    if (open > 1.2 * scale) {
+      ctx.fillStyle = "#5b1118";
+      ctx.beginPath();
+      ctx.moveTo(cx - 7 * scale, by + 2 * scale);
+      ctx.lineTo(cx + 7 * scale, by + 2 * scale);
+      ctx.lineTo(cx, by + 11 * scale + open);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.moveTo(cx - 8 * scale, by + 2 * scale);
     ctx.lineTo(cx + 8 * scale, by + 2 * scale);
-    ctx.lineTo(cx, by + 13 * scale + open);
+    ctx.lineTo(cx, by + 10 * scale);
     ctx.closePath();
     ctx.fill(); ctx.stroke();
+    if (open > 1.2 * scale) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 6.5 * scale, by + 3 * scale + open * 0.45);
+      ctx.lineTo(cx + 6.5 * scale, by + 3 * scale + open * 0.45);
+      ctx.lineTo(cx, by + 12 * scale + open);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
     drawFace(ctx, cx, by - 4 * scale, 26 * scale, expression, false, clock, lineW * 0.8);
     ctx.restore();
     return;
@@ -509,7 +579,7 @@ function drawHumanoidOrAnimal(
     ctx.stroke();
   }
 
-  drawFace(ctx, cx, headY, 35 * scale, expression, talking, clock, lineW * 0.85);
+  drawFace(ctx, cx, headY, 35 * scale, expression, talking, clock, lineW * 0.85, lipOpenLevel);
   ctx.restore();
 }
 
@@ -690,7 +760,7 @@ function drawSubtitles(
 }
 
 export function render2DRiggedFrame(params: RenderFrameParams): void {
-  const { ctx, w, h, scene, characters, progress, clock, isPlaying, captionStyle, uploadedMedia } = params;
+  const { ctx, w, h, scene, characters, progress, clock, isPlaying, captionStyle, uploadedMedia, lipOpenLevel } = params;
   ctx.clearRect(0, 0, w, h);
 
   // If user uploaded real video/image for this scene, draw it as the base layer
@@ -724,7 +794,7 @@ export function render2DRiggedFrame(params: RenderFrameParams): void {
   const hasTreeChar = visible.some((c) => c.archetype === "talking_tree");
 
   if (hasRootDiagram && !hasTreeChar) {
-    drawTalkingTreeCharacter(ctx, w * 0.5, groundY, scale * 0.92, expression, talking, clock, lineW, true);
+    drawTalkingTreeCharacter(ctx, w * 0.5, groundY, scale * 0.92, expression, talking, clock, lineW, true, lipOpenLevel);
   }
 
   const positions =
@@ -737,9 +807,9 @@ export function render2DRiggedFrame(params: RenderFrameParams): void {
   visible.forEach((ch, i) => {
     const cx = positions[i];
     if (ch.archetype === "talking_tree") {
-      drawTalkingTreeCharacter(ctx, cx, groundY, scale * (hasRootDiagram ? 0.9 : 0.88), expression, talking, clock, lineW, hasRootDiagram);
+      drawTalkingTreeCharacter(ctx, cx, groundY, scale * (hasRootDiagram ? 0.9 : 0.88), expression, talking, clock, lineW, hasRootDiagram, lipOpenLevel);
     } else {
-      drawHumanoidOrAnimal(ctx, ch, cx, groundY, scale * 0.9, expression, gesture, talking, clock, lineW);
+      drawHumanoidOrAnimal(ctx, ch, cx, groundY, scale * 0.9, expression, gesture, talking, clock, lineW, lipOpenLevel);
     }
   });
 
@@ -770,7 +840,8 @@ export function render2DRiggedFrame(params: RenderFrameParams): void {
       gesture,
       talking,
       clock,
-      lineW
+      lineW,
+      lipOpenLevel
     );
   }
 

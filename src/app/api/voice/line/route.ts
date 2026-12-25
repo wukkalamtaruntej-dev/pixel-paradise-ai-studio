@@ -4,6 +4,7 @@ import { synthesizeSpeech } from "@/lib/providers/tts";
 import { voiceLineSchema } from "@/lib/schemas";
 import { saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
@@ -11,6 +12,10 @@ export async function POST(req: Request) {
     const parsed = voiceLineSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid voice line request." }, { status: 400 });
+    }
+    const safety = checkContentSafety(parsed.data.text);
+    if (!safety.safe) {
+      return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
     }
     const db = readDb();
     const project = db.projects.find((p) => p.id === parsed.data.projectId);

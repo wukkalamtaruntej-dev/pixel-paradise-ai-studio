@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import type { AspectRatio } from "@/types/studio";
 import { NeedsConfigurationError } from "./llm";
+import { GEMINI_SAFETY_SETTINGS } from "../safety";
 
 export interface ImageGenerationResult {
   images: Array<{ buffer: Buffer; mimeType: string }>;
@@ -149,6 +150,7 @@ export async function generateSceneImages(params: {
         },
         body: JSON.stringify({
           contents: [{ role: "user", parts }],
+          safetySettings: GEMINI_SAFETY_SETTINGS,
           generationConfig: { responseModalities: ["IMAGE"] },
         }),
       });

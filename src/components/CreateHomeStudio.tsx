@@ -15,6 +15,7 @@ import {
   Menu,
   Mic,
   Play,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Trash2,
@@ -656,9 +657,15 @@ export function CreateHomeStudio() {
           {/* LEFT: Headline + Film-Slate Composer Deck */}
           <div className="lg:col-span-7 space-y-6">
             <div className="space-y-3">
-              <div className="pp-fade-up inline-flex items-center gap-2 px-3 py-1 rounded-md border border-cyan-400/25 bg-cyan-950/35 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
-                Scene Slate • Free ₹0 Pipeline
+              <div className="pp-fade-up flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-cyan-400/25 bg-cyan-950/35 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
+                  Scene Slate • Free ₹0 Pipeline
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-400/30 bg-emerald-950/35 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                  Family-Safe • No Nudity
+                </div>
               </div>
               <h1
                 style={{ animationDelay: "70ms" }}
@@ -851,8 +858,13 @@ export function CreateHomeStudio() {
             {/* Collapsible Style & Options Drawer */}
             {styleOpen && (
               <div className="rounded-xl border border-violet-400/25 pp-pop-in bg-[#0c1029]/95 p-4 space-y-4 shadow-2xl text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-white">Direction, Language &amp; Character Options</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-white">Direction, Language &amp; Character Options</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+                      <ShieldCheck className="w-3 h-3" /> Family-Safe Guardrails ON
+                    </span>
+                  </div>
                   <button type="button" onClick={() => setStyleOpen(false)} className="text-slate-400 hover:text-white">
                     <X className="w-4 h-4" />
                   </button>

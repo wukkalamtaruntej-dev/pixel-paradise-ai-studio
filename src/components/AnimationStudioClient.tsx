@@ -19,6 +19,7 @@ import {
   Play,
   Plus,
   Save,
+  ShieldCheck,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -28,7 +29,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { render2DRiggedFrame } from "@/lib/rigged2DRenderer";
+import { render2DRiggedFrame, sampleSpeechCadence } from "@/lib/rigged2DRenderer";
 import type {
   AspectRatio,
   CaptionStyle,
@@ -62,14 +63,22 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
   const [exportPct, setExportPct] = useState(0);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  const [lipLevelUi, setLipLevelUi] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaCache = useRef<Record<string, HTMLImageElement | HTMLVideoElement>>({});
   const lastSpokenRef = useRef<number>(-1);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const freqBufRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
+  const sourceBoundRef = useRef<boolean>(false);
+  const lipLevelRef = useRef<number>(0);
+  const lastUiLevelTsRef = useRef<number>(0);
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? "" : c)), 2800);
+    window.setTimeout(() => setToast((c) => (c === msg ? "" : c)), 3200);
   }, []);
 
   const load = useCallback(async () => {
@@ -116,26 +125,74 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     [scenes]
   );
 
-  const speak = useCallback(
-    (text: string) => {
-      if (!voiceOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      if (!text.trim()) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = /[\u0C00-\u0C7F]/.test(text) ? "te-IN" : "en-US";
-      u.rate = 0.96;
-      window.speechSynthesis.speak(u);
-    },
-    [voiceOn]
-  );
+  const ensureAnalyser = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const el = audioElRef.current;
+    if (!el) return;
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new Ctx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+      if (!sourceBoundRef.current) {
+        const src = ctx.createMediaElementSource(el);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.65;
+        src.connect(analyser);
+        analyser.connect(ctx.destination);
+        analyserRef.current = analyser;
+        freqBufRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+        sourceBoundRef.current = true;
+      }
+    } catch {
+      // Ignore if AudioContext is blocked or already attached
+    }
+  }, []);
 
   const stopSpeech = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
+    if (audioElRef.current) {
+      audioElRef.current.pause();
+      audioElRef.current.currentTime = 0;
+    }
+    lipLevelRef.current = 0;
+    setLipLevelUi(0);
   }, []);
 
-  // Live 30 FPS 2D Rigged Animation Canvas Loop
+  const speak = useCallback(
+    (text: string, audioUrl?: string) => {
+      if (!voiceOn || typeof window === "undefined") return;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      if (audioUrl && audioElRef.current) {
+        ensureAnalyser();
+        const el = audioElRef.current;
+        if (el.src !== new URL(audioUrl, window.location.origin).href) {
+          el.src = audioUrl;
+        }
+        el.currentTime = 0;
+        void el.play().catch(() => {
+          // Autoplay blocked — fall back quietly to speechSynthesis cadence
+        });
+        return;
+      }
+      if (!("speechSynthesis" in window) || !text.trim()) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[\u0C00-\u0C7F]/.test(text) ? "te-IN" : "en-US";
+      u.rate = 0.96;
+      window.speechSynthesis.speak(u);
+    },
+    [voiceOn, ensureAnalyser]
+  );
+
+  // Live 30 FPS 2D Rigged Animation Canvas Loop + Real Audio-Reactive Lip Level
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -144,6 +201,30 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const clock = now / 1000;
+
+      // Sample real Web Audio API amplitude when MP3 is playing; else rhythmic cadence when playing
+      const audioEl = audioElRef.current;
+      const isMp3Playing = Boolean(audioEl && !audioEl.paused && !audioEl.ended);
+      let nextLip = 0;
+      if (isMp3Playing && analyserRef.current && freqBufRef.current) {
+        analyserRef.current.getByteFrequencyData(freqBufRef.current);
+        let sum = 0;
+        // Focus on human speech frequency bins (low-to-mid range)
+        const count = Math.min(28, freqBufRef.current.length);
+        for (let i = 1; i < count; i++) sum += freqBufRef.current[i];
+        const avg = count > 1 ? sum / (count - 1) : 0;
+        nextLip = Math.min(1, Math.max(0, (avg - 14) / 105));
+      } else if (isPlaying) {
+        nextLip = sampleSpeechCadence(clock, true);
+      }
+      lipLevelRef.current = lipLevelRef.current * 0.45 + nextLip * 0.55;
+
+      // Update React UI waveform badge at ~12fps to keep rendering light
+      if (now - lastUiLevelTsRef.current > 80) {
+        lastUiLevelTsRef.current = now;
+        const rounded = Math.round(lipLevelRef.current * 100) / 100;
+        setLipLevelUi((prev) => (Math.abs(prev - rounded) > 0.03 ? rounded : prev));
+      }
 
       if (isPlaying && scenes.length) {
         setPlayhead((prev) => {
@@ -158,7 +239,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             lastSpokenRef.current = cur.idx;
             setSelectedIdx(cur.idx);
             const txt = cur.scene.subtitleText || cur.scene.dialogues.map((d) => d.text).join(" ");
-            speak(txt);
+            speak(txt, cur.scene.dialogues?.[0]?.audioUrl);
           }
           return next;
         });
@@ -194,9 +275,10 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             characters,
             progress: isPlaying ? cur.progress : 0.35 + 0.1 * Math.sin(clock * 0.8),
             clock,
-            isPlaying,
+            isPlaying: isPlaying || isMp3Playing,
             captionStyle,
             uploadedMedia: mediaEl,
+            lipOpenLevel: isPlaying || isMp3Playing ? lipLevelRef.current : 0,
           });
         }
       }
@@ -213,7 +295,10 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     if (next && scenes.length) {
       const cur = sceneAt(playhead);
       lastSpokenRef.current = cur.idx;
-      speak(cur.scene.subtitleText || cur.scene.dialogues.map((d) => d.text).join(" "));
+      speak(
+        cur.scene.subtitleText || cur.scene.dialogues.map((d) => d.text).join(" "),
+        cur.scene.dialogues?.[0]?.audioUrl
+      );
     } else {
       stopSpeech();
     }
@@ -371,6 +456,42 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     }
   };
 
+  const requestLipSyncApi = async () => {
+    if (!project || !activeScene) return;
+    const dlg = activeScene.dialogues?.[0];
+    if (!activeScene.videoUrl) {
+      flash("Generate or upload a 3D video clip for this scene first, then run Lip-Sync Clip (API).");
+      return;
+    }
+    if (!dlg?.audioUrl) {
+      flash("Click Save MP3 (₹0) first so lip-sync has speech audio to match.");
+      return;
+    }
+    setGenBusy("lipsync");
+    try {
+      const res = await fetch("/api/lipsync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          sceneId: activeScene.id,
+          dialogueId: dlg.id,
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 503 && data.status === "needs_configuration") {
+        flash("Needs config: set LIPSYNC_API_KEY & LIPSYNC_MODEL (e.g. sync/lipsync-2) in Render Environment.");
+        return;
+      }
+      if (!res.ok) throw new Error(data.error || "Lip-sync job failed.");
+      flash(`Lip-sync job queued (${data.job?.id || "ok"})! Check Pipeline Status.`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Lip-sync request failed.");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
   const generateAllFreeAssets = async () => {
     if (!project || !scenes.length || genBusy) return;
     setGenBusy("all");
@@ -463,34 +584,115 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         }),
       });
 
-      // Only render 2D rigged canvas snapshots for 2D Animation projects
+      // Only render 2D rigged canvas clips for 2D Animation projects
       if (!isGenerativeMode) {
         const off = document.createElement("canvas");
         off.width = dims.w;
         off.height = dims.h;
         const octx = off.getContext("2d");
+        const canRecord =
+          typeof MediaRecorder !== "undefined" &&
+          typeof off.captureStream === "function";
+        const mimeType = canRecord
+          ? ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((t) =>
+              MediaRecorder.isTypeSupported(t)
+            ) || ""
+          : "";
+
         if (octx) {
           for (let i = 0; i < scenes.length; i++) {
             const sc = scenes[i];
-            if (sc.videoUrl || sc.lipsyncVideoUrl) continue; // preserve real uploaded/generated video clips!
-            render2DRiggedFrame({
-              ctx: octx,
-              w: off.width,
-              h: off.height,
-              scene: sc,
-              characters,
-              progress: 0.45,
-              clock: 1.2 + i * 0.4,
-              isPlaying: true,
-              captionStyle: "none",
-            });
-            const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
-            if (blob) {
-              const fd = new FormData();
-              fd.append("file", new File([blob], `scene-${i + 1}.png`, { type: "image/png" }));
-              fd.append("projectId", project.id);
-              fd.append("sceneId", sc.id);
-              await fetch("/api/images/upload", { method: "POST", body: fd });
+            const isAutoCaptured = Boolean(sc.videoUrl && sc.videoUrl.includes("auto-2d-scene-"));
+            if ((sc.videoUrl && !isAutoCaptured) || sc.lipsyncVideoUrl) continue; // preserve real uploaded/generated video clips!
+
+            let uploadedAnimated = false;
+            if (canRecord && mimeType) {
+              setExportMsg(`Recording animated 2D scene ${i + 1}/${scenes.length} (with lip movement)...`);
+              try {
+                const durMs = Math.min(Math.max(2500, (sc.durationSec || 4) * 1000), 6000);
+                const stream = off.captureStream(20);
+                const recorder = new MediaRecorder(stream, {
+                  mimeType,
+                  videoBitsPerSecond: 1_800_000,
+                });
+                const chunks: BlobPart[] = [];
+                recorder.ondataavailable = (ev) => {
+                  if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+                };
+                const done = new Promise<Blob>((resolve) => {
+                  recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+                });
+
+                recorder.start();
+                const t0 = performance.now();
+                await new Promise<void>((resolve) => {
+                  const step = (now: number) => {
+                    const elapsed = now - t0;
+                    const progress = Math.min(1, elapsed / durMs);
+                    const clock = elapsed / 1000 + i * 1.1;
+                    const hasSpeech = Boolean(
+                      sc.narration?.trim() || sc.dialogues?.some((d) => d.text.trim())
+                    );
+                    render2DRiggedFrame({
+                      ctx: octx,
+                      w: off.width,
+                      h: off.height,
+                      scene: sc,
+                      characters,
+                      progress,
+                      clock,
+                      isPlaying: hasSpeech,
+                      captionStyle: "none",
+                      lipOpenLevel: hasSpeech ? sampleSpeechCadence(clock, true) : 0,
+                    });
+                    if (elapsed < durMs) {
+                      window.setTimeout(() => requestAnimationFrame(step), 38);
+                    } else {
+                      resolve();
+                    }
+                  };
+                  requestAnimationFrame(step);
+                });
+                recorder.stop();
+                stream.getTracks().forEach((t) => t.stop());
+                const webmBlob = await done;
+                if (webmBlob.size > 1024) {
+                  const fd = new FormData();
+                  fd.append(
+                    "file",
+                    new File([webmBlob], `auto-2d-scene-${i + 1}.webm`, { type: "video/webm" })
+                  );
+                  fd.append("projectId", project.id);
+                  fd.append("sceneId", sc.id);
+                  const upRes = await fetch("/api/videos/upload", { method: "POST", body: fd });
+                  uploadedAnimated = upRes.ok;
+                }
+              } catch {
+                uploadedAnimated = false;
+              }
+            }
+
+            if (!uploadedAnimated) {
+              setExportMsg(`Rendering 2D snapshot ${i + 1}/${scenes.length}...`);
+              render2DRiggedFrame({
+                ctx: octx,
+                w: off.width,
+                h: off.height,
+                scene: sc,
+                characters,
+                progress: 0.45,
+                clock: 1.2 + i * 0.4,
+                isPlaying: true,
+                captionStyle: "none",
+              });
+              const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
+              if (blob) {
+                const fd = new FormData();
+                fd.append("file", new File([blob], `scene-${i + 1}.png`, { type: "image/png" }));
+                fd.append("projectId", project.id);
+                fd.append("sceneId", sc.id);
+                await fetch("/api/images/upload", { method: "POST", body: fd });
+              }
             }
             setExportPct(Math.round(5 + ((i + 1) / scenes.length) * 20));
           }
@@ -557,6 +759,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#070a1a] text-slate-100">
+      <audio ref={audioElRef} preload="auto" crossOrigin="anonymous" className="hidden" />
       {/* Studio Top Bar */}
       <header className="h-14 px-3 sm:px-5 border-b border-[#252b54] bg-[#0b0e23]/95 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -570,6 +773,10 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
           />
           <span className="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-semibold">
             {project.engine === "2d_scripted" ? "2D Scripted (₹0 CPU)" : project.engine || "auto"}
+          </span>
+          <span className="hidden lg:inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/50 border border-emerald-400/30 text-emerald-200 font-semibold">
+            <ShieldCheck className="w-3 h-3 text-emerald-300" />
+            Family-Safe
           </span>
         </div>
 
@@ -758,6 +965,15 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                     </button>
                     <button
                       type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void requestLipSyncApi()}
+                      className="studio-btn-secondary py-1.5 px-3 text-xs"
+                    >
+                      {genBusy === "lipsync" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5 text-cyan-300" />}
+                      Lip-Sync Clip (API)
+                    </button>
+                    <button
+                      type="button"
                       onClick={async () => {
                         try {
                           await navigator.clipboard.writeText(activeScene.animationPrompt || activeScene.imagePrompt || "");
@@ -800,6 +1016,20 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       onClick={togglePlay}
                       className="w-full h-full object-cover cursor-pointer pp-kenburns-live"
                     />
+                  )}
+                  {(isPlaying || lipLevelUi > 0.04) && (
+                    <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-sm border border-cyan-400/35 text-[10px] font-bold text-cyan-200">
+                      <span className="flex items-end gap-[2px] h-3">
+                        {[0.6, 1.0, 0.75, 0.9, 0.5].map((mult, idx) => (
+                          <span
+                            key={idx}
+                            className="w-[3px] rounded-full bg-cyan-300 transition-all duration-75"
+                            style={{ height: `${Math.max(3, Math.round(lipLevelUi * 12 * mult))}px` }}
+                          />
+                        ))}
+                      </span>
+                      {activeScene.dialogues?.[0]?.audioUrl ? "Voice Active" : "Speaking"}
+                    </div>
                   )}
                   {captionStyle !== "none" && (activeScene.subtitleText || activeScene.narration) && (
                     <div className="pointer-events-none absolute inset-x-3 bottom-4 text-center">
@@ -1001,7 +1231,12 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => speak(activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" "))}
+                onClick={() =>
+                  speak(
+                    activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" "),
+                    activeScene.dialogues?.[0]?.audioUrl
+                  )
+                }
                 className="studio-btn-secondary flex-1 text-xs py-1.5"
               >
                 <Mic className="w-3.5 h-3.5" /> Preview
@@ -1016,6 +1251,17 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                 Save MP3 (₹0)
               </button>
             </div>
+            {(project.animationMode === "3d_cinematic" || project.animationMode === "realistic_explainer") && (
+              <button
+                type="button"
+                disabled={genBusy !== null}
+                onClick={() => void requestLipSyncApi()}
+                className="studio-btn-secondary w-full text-xs py-1.5 justify-center"
+              >
+                {genBusy === "lipsync" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-cyan-300" />}
+                Lip-Sync Clip (API)
+              </button>
+            )}
             {activeScene.dialogues?.[0]?.audioUrl && (
               <audio controls src={activeScene.dialogues[0].audioUrl} className="w-full h-8" />
             )}

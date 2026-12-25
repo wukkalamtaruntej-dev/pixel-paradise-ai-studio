@@ -5,6 +5,7 @@ import { submitVideoJob } from "@/lib/providers/video";
 import { videoGenerateSchema } from "@/lib/schemas";
 import { resolveAssetUrlToLocalPath } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { SAFE_NEGATIVE_PROMPT, SAFE_PROMPT_SUFFIX, checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
@@ -12,6 +13,10 @@ export async function POST(req: Request) {
     const parsed = videoGenerateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid video generation request." }, { status: 400 });
+    }
+    const safety = checkContentSafety(parsed.data.prompt);
+    if (!safety.safe) {
+      return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
     }
     const db = readDb();
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
@@ -36,6 +41,8 @@ export async function POST(req: Request) {
       env ? `Environment: ${env.name} (${env.atmosphere}).` : "",
       scene.shotType ? `Shot: ${scene.shotType}. Camera: ${scene.cameraDirection}.` : `Camera: ${scene.cameraDirection}.`,
       scene.continuityNotes ? `Continuity: ${scene.continuityNotes}` : "",
+      SAFE_PROMPT_SUFFIX,
+      `Avoid: ${SAFE_NEGATIVE_PROMPT}`,
     ]
       .filter(Boolean)
       .join(" ");

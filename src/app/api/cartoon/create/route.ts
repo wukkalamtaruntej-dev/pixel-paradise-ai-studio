@@ -3,6 +3,7 @@ import { generateProductionPlan, runProductionQC } from "@/lib/productionPlanner
 import { checkComfyUI } from "@/lib/providers/comfyui";
 import { createAnimationProjectSchema } from "@/lib/schemas";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { checkContentSafety } from "@/lib/safety";
 import type { PipelineStage, Project, ProjectCharacter, ReferenceVideoInfo } from "@/types/studio";
 
 export async function POST(req: Request) {
@@ -19,6 +20,10 @@ export async function POST(req: Request) {
   }
 
   const data = parsed.data;
+  const safety = checkContentSafety(data.input, data.creativeDirection);
+  if (!safety.safe) {
+    return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
+  }
   const now = new Date().toISOString();
   const projectId = newId("proj"); // Guaranteed unique ID per independent generation
   const db = readDb();
