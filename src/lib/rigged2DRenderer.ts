@@ -355,17 +355,26 @@ function drawTalkingTreeCharacter(
   ctx.lineTo(cx + trunkW * 1.1, groundY - trunkH * 0.72 - wave);
   ctx.stroke();
 
-  // Fluffy canopy crown
+  // Fluffy canopy crown (layered stroke-free inner fill so circles merge cleanly)
   ctx.strokeStyle = "#1e1b2e";
-  ctx.lineWidth = lineW;
+  ctx.lineWidth = lineW * 1.9;
   const cy = groundY - trunkH - 36 * scale;
+  const lobes = [
+    [cx - 56 * scale + sway, cy + 16 * scale, 54 * scale],
+    [cx + 56 * scale + sway, cy + 16 * scale, 54 * scale],
+    [cx + sway, cy - 28 * scale, 68 * scale],
+  ];
+  lobes.forEach(([lx, ly, lr]) => {
+    ctx.beginPath();
+    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+    ctx.stroke();
+  });
   ctx.fillStyle = "#22c55e";
-  ctx.beginPath();
-  ctx.arc(cx - 56 * scale + sway, cy + 16 * scale, 54 * scale, 0, Math.PI * 2);
-  ctx.arc(cx + 56 * scale + sway, cy + 16 * scale, 54 * scale, 0, Math.PI * 2);
-  ctx.arc(cx + sway, cy - 28 * scale, 68 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  lobes.forEach(([lx, ly, lr]) => {
+    ctx.beginPath();
+    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
+    ctx.fill();
+  });
 
   // Inner canopy face when no cutaway covers trunk, else face sits cleanly on crown
   drawFace(ctx, cx + sway, hasCutaway ? cy - 22 * scale : groundY - trunkH * 0.58, 42 * scale, expression, talking, clock, lineW);
