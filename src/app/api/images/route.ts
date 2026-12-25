@@ -4,10 +4,12 @@ import { NeedsConfigurationError } from "@/lib/providers/llm";
 import { imageGenerateSchema } from "@/lib/schemas";
 import { resolveAssetUrlToLocalPath, saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { applySafetyToImagePrompt, checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = imageGenerateSchema.safeParse(body);
     if (!parsed.success) {
@@ -21,6 +23,7 @@ export async function POST(req: Request) {
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
     const scene = project?.scenes.find((s) => s.id === parsed.data.sceneId);
     if (!project || !scene) return NextResponse.json({ error: "Project or scene not found." }, { status: 404 });
+    if (!canModifyProject(actor, project)) return projectForbiddenResponse();
 
     // Strictly use THIS project's own character design records (never leak unrelated global characters!)
     const projectChars = project.projectCharacters || [];

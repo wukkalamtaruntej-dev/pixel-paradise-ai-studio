@@ -5,10 +5,12 @@ import { submitVideoJob } from "@/lib/providers/video";
 import { videoGenerateSchema } from "@/lib/schemas";
 import { resolveAssetUrlToLocalPath } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { SAFE_NEGATIVE_PROMPT, SAFE_PROMPT_SUFFIX, checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = videoGenerateSchema.safeParse(body);
     if (!parsed.success) {
@@ -22,6 +24,7 @@ export async function POST(req: Request) {
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
     const scene = project?.scenes.find((s) => s.id === parsed.data.sceneId);
     if (!project || !scene) return NextResponse.json({ error: "Scene not found." }, { status: 404 });
+    if (!canModifyProject(actor, project)) return projectForbiddenResponse();
 
     let imageDataUrl: string | undefined;
     if (parsed.data.useSceneImage && scene.imageUrl) {

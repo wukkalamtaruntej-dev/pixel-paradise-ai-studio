@@ -4,10 +4,12 @@ import { synthesizeSpeech } from "@/lib/providers/tts";
 import { voiceLineSchema } from "@/lib/schemas";
 import { saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { checkContentSafety } from "@/lib/safety";
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = voiceLineSchema.safeParse(body);
     if (!parsed.success) {
@@ -24,6 +26,7 @@ export async function POST(req: Request) {
     if (!project || !scene || !dlg) {
       return NextResponse.json({ error: "Dialogue line not found." }, { status: 404 });
     }
+    if (!canModifyProject(actor, project)) return projectForbiddenResponse();
 
     const vs = project.voiceSettings.find((v) => v.speaker === parsed.data.speaker) || {
       voiceType: "friendly_narrator" as const,

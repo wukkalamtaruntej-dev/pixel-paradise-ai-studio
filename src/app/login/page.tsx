@@ -454,8 +454,8 @@ function LoginForm() {
           </div>
 
           <div className="text-[11px] text-slate-500 text-center">
-            <Link href="/settings" className="hover:text-slate-300 underline">
-              View API &amp; Auth setup status
+            <Link href="/" className="hover:text-slate-300 underline">
+              ← Back to Studio Home
             </Link>
           </div>
         </div>

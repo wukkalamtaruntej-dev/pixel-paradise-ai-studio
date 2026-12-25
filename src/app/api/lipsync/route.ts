@@ -1,5 +1,6 @@
 import fs from "fs";
 import { NextResponse } from "next/server";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { submitLipSyncJob } from "@/lib/providers/lipsync";
 import { NeedsConfigurationError } from "@/lib/providers/llm";
 import { lipsyncSchema } from "@/lib/schemas";
@@ -8,6 +9,7 @@ import { newId, readDb, writeDb } from "@/lib/store";
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = lipsyncSchema.safeParse(body);
     if (!parsed.success) {
@@ -20,6 +22,7 @@ export async function POST(req: Request) {
     if (!project || !scene || !dlg) {
       return NextResponse.json({ error: "Scene or dialogue line not found." }, { status: 404 });
     }
+    if (!canModifyProject(actor, project)) return projectForbiddenResponse();
     if (!scene.videoUrl) {
       return NextResponse.json({ error: "Attach or generate a video clip for this scene first." }, { status: 400 });
     }

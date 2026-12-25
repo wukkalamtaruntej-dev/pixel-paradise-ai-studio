@@ -3,10 +3,12 @@ import { generateProductionPlan, runProductionQC } from "@/lib/productionPlanner
 import { checkComfyUI } from "@/lib/providers/comfyui";
 import { createAnimationProjectSchema } from "@/lib/schemas";
 import { newId, readDb, writeDb } from "@/lib/store";
+import { canAccessProject, getSessionActor } from "@/lib/auth";
 import { checkContentSafety } from "@/lib/safety";
 import type { PipelineStage, Project, ProjectCharacter, ReferenceVideoInfo } from "@/types/studio";
 
 export async function POST(req: Request) {
+  const actor = await getSessionActor();
   const body = await req.json().catch(() => ({}));
   const parsed = createAnimationProjectSchema.safeParse({
     ...body,
@@ -28,11 +30,11 @@ export async function POST(req: Request) {
   const projectId = newId("proj"); // Guaranteed unique ID per independent generation
   const db = readDb();
 
-  // Only reuse characters when user EXPLICITLY opts in AND selects a source project
+  // Only reuse characters when user EXPLICITLY opts in AND selects a project they may access
   let reusedCharacters: ProjectCharacter[] | undefined;
   if (data.useExistingCharacters && data.sourceCharacterProjectId) {
     const srcProj = db.projects.find((p) => p.id === data.sourceCharacterProjectId);
-    if (srcProj?.projectCharacters?.length) {
+    if (srcProj && canAccessProject(actor, srcProj) && srcProj.projectCharacters?.length) {
       reusedCharacters = srcProj.projectCharacters.map((c) => ({ ...c }));
     }
   }
@@ -230,6 +232,13 @@ export async function POST(req: Request) {
     },
     scenes: plan.scenes,
     voiceSettings: plan.voiceSettings,
+    ...(actor.id
+      ? {
+          ownerUserId: actor.id,
+          ownerEmail: actor.email || undefined,
+          ownerName: actor.name,
+        }
+      : {}),
     createdAt: now,
     updatedAt: now,
   };

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canAccessProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { pollVideoJob } from "@/lib/providers/video";
 import { saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
@@ -7,10 +8,13 @@ export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const actor = await getSessionActor();
   const { id } = await context.params;
   const db = readDb();
   const job = db.mediaJobs.find((j) => j.id === id);
   if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
+  const ownerProject = db.projects.find((p) => p.id === job.projectId);
+  if (ownerProject && !canAccessProject(actor, ownerProject)) return projectForbiddenResponse();
 
   if ((job.status === "queued" || job.status === "processing") && job.providerJobId) {
     try {

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Clapperboard,
+  Crown,
   Film,
   LayoutGrid,
   LogIn,
@@ -18,12 +19,12 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
-  { href: "/", label: "Create Video", icon: Sparkles },
-  { href: "/studio", label: "Animation Studio", icon: Film },
-  { href: "/voices", label: "Voice & Audio", icon: Mic },
-  { href: "/library", label: "Video Editor & SFX", icon: Music2 },
-  { href: "/settings", label: "Settings & API", icon: Settings },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid, ownerOnly: false },
+  { href: "/", label: "Create Video", icon: Sparkles, ownerOnly: false },
+  { href: "/studio", label: "Animation Studio", icon: Film, ownerOnly: false },
+  { href: "/voices", label: "Voice & Audio", icon: Mic, ownerOnly: false },
+  { href: "/library", label: "Video Editor & SFX", icon: Music2, ownerOnly: false },
+  { href: "/settings", label: "Owner Admin & API", icon: Settings, ownerOnly: true },
 ];
 
 interface AuthUserSummary {
@@ -32,6 +33,8 @@ interface AuthUserSummary {
   name: string;
   avatarUrl: string | null;
   provider: string;
+  role?: "owner" | "user" | "guest";
+  isOwner?: boolean;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -76,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </Link>
 
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {NAV_ITEMS.filter((item) => !item.ownerOnly || Boolean(authUser?.isOwner)).map(({ href, label, icon: Icon, ownerOnly }) => {
           const active =
             pathname === href ||
             (href === "/dashboard" && pathname.startsWith("/projects"));
@@ -91,8 +94,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : "text-slate-300 hover:bg-[#171c3d] hover:text-white border border-transparent"
               }`}
             >
-              <Icon className={`w-4 h-4 ${active ? "text-violet-300" : "text-slate-400"}`} />
-              {label}
+              <Icon className={`w-4 h-4 ${ownerOnly ? "text-amber-300" : active ? "text-violet-300" : "text-slate-400"}`} />
+              <span className="flex-1 truncate">{label}</span>
+              {ownerOnly && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200">
+                  OWNER
+                </span>
+              )}
             </Link>
           );
         })}
@@ -109,8 +117,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {authUser.name.slice(0, 1)}
                 </div>
               )}
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-white truncate">{authUser.name}</div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-white truncate">{authUser.name}</div>
+                  {authUser.isOwner && (
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200 shrink-0">
+                      <Crown className="w-2.5 h-2.5" /> OWNER
+                    </span>
+                  )}
+                </div>
                 <div className="text-[11px] text-slate-400 truncate">{authUser.email}</div>
               </div>
             </div>

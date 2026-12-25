@@ -437,6 +437,7 @@ export function CreateHomeStudio() {
     email: string;
     name: string;
     avatarUrl: string | null;
+    isOwner?: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -611,7 +612,9 @@ export function CreateHomeStudio() {
           <Link href="/studio" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Studio</Link>
           <Link href="/voices" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Voices</Link>
           <Link href="/library" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Editor</Link>
-          <Link href="/settings" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Settings</Link>
+          {authUser?.isOwner && (
+            <Link href="/settings" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-amber-500/15 text-amber-200 transition">Admin</Link>
+          )}
         </nav>
 
         <div className="hidden md:flex items-center gap-2">
@@ -629,6 +632,11 @@ export function CreateHomeStudio() {
                 </span>
               )}
               <span className="max-w-[110px] truncate">{authUser.name}</span>
+              {authUser.isOwner && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-200">
+                  OWNER
+                </span>
+              )}
             </Link>
           ) : (
             <Link
@@ -664,7 +672,7 @@ export function CreateHomeStudio() {
             { href: "/studio", label: "Animation Studio" },
             { href: "/voices", label: "Voices (EN + Telugu)" },
             { href: "/library", label: "Editor & SFX" },
-            { href: "/settings", label: "Settings & API" },
+            ...(authUser?.isOwner ? [{ href: "/settings", label: "Owner Admin & API" }] : []),
             ...(authUser
               ? [{ href: "/dashboard", label: `Signed in: ${authUser.name}` }]
               : [{ href: "/login", label: "Sign In" }]),
@@ -1384,7 +1392,9 @@ export function CreateHomeStudio() {
             <Link href="/studio" className="hover:text-white transition">Studio</Link>
             <Link href="/voices" className="hover:text-white transition">Voices</Link>
             <Link href="/library" className="hover:text-white transition">Editor &amp; SFX</Link>
-            <Link href="/settings" className="hover:text-white transition">Settings</Link>
+            {authUser?.isOwner && (
+              <Link href="/settings" className="text-amber-200 hover:text-amber-100 transition">Owner Admin</Link>
+            )}
           </div>
         </div>
       </footer>

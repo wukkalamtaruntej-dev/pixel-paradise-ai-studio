@@ -426,6 +426,10 @@ export interface Project {
   script?: ScriptMeta;
   scenes: Scene[];
   voiceSettings: VoiceSetting[];
+  ownerUserId?: string;
+  ownerEmail?: string;
+  ownerName?: string;
+  isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 }

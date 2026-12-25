@@ -1,48 +1,150 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Activity, DollarSign, KeyRound, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  Crown,
+  DollarSign,
+  ExternalLink,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { ProviderStatus } from "@/lib/env";
 import type { ApiUsageEntry } from "@/types/studio";
 
+interface AdminProjectRow {
+  id: string;
+  title: string;
+  ownerEmail: string;
+  ownerName: string;
+  animationMode: string;
+  aspectRatio: string;
+  scenesCount: number;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export default function SettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
+  const [ownerInfo, setOwnerInfo] = useState<{ name: string; email: string | null } | null>(null);
   const [providers, setProviders] = useState<ProviderStatus[]>([]);
   const [usage, setUsage] = useState<ApiUsageEntry[]>([]);
-  const [summary, setSummary] = useState({ totalCalls: 0, totalCostUsd: 0 });
+  const [allProjects, setAllProjects] = useState<AdminProjectRow[]>([]);
+  const [summary, setSummary] = useState({
+    totalCalls: 0,
+    totalCostUsd: 0,
+    projectsCount: 0,
+    usersCount: 0,
+  });
+
+  const loadSettings = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch("/api/settings", { cache: "no-store" });
+      if (r.status === 401 || r.status === 403) {
+        setForbidden(true);
+        return;
+      }
+      const d = await r.json();
+      setOwnerInfo(d.owner || null);
+      setProviders(d.providers || []);
+      setUsage(d.apiUsage || []);
+      setAllProjects(d.allProjects || []);
+      setSummary(
+        d.summary || { totalCalls: 0, totalCostUsd: 0, projectsCount: 0, usersCount: 0 }
+      );
+      setForbidden(false);
+    } catch {
+      setForbidden(true);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((r) => r.json())
-      .then((d) => {
-        setProviders(d.providers || []);
-        setUsage(d.apiUsage || []);
-        setSummary(d.summary || { totalCalls: 0, totalCostUsd: 0 });
-      });
+    void loadSettings();
   }, []);
+
+  const handleDeleteProject = async (id: string, title: string) => {
+    if (!confirm(`Delete "${title}" permanently?`)) return;
+    const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setAllProjects((prev) => prev.filter((p) => p.id !== id));
+    }
+  };
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="py-16 text-center text-sm text-slate-400">Checking owner permissions...</div>
+      </AppShell>
+    );
+  }
+
+  if (forbidden) {
+    return (
+      <AppShell>
+        <div className="max-w-lg mx-auto my-12 studio-card rounded-2xl p-8 text-center space-y-4 border border-amber-500/30">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center">
+            <Lock className="w-6 h-6 text-amber-300" />
+          </div>
+          <h1 className="text-xl font-extrabold text-white">Owner Access Only</h1>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            API configuration, provider status, billing usage, and all-user project management are restricted to the <strong>Pixel Paradise owner account</strong>.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <Link href="/dashboard" className="studio-btn-primary text-xs py-2 px-4">
+              Go to My Projects
+            </Link>
+            <Link href="/login" className="studio-btn-secondary text-xs py-2 px-4">
+              Switch Account
+            </Link>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Settings, API Keys &amp; Usage</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            All private API keys stay strictly on the server (in <strong>Render → Environment</strong> or <code>.env.local</code>) — never in browser JavaScript.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-950/30 p-4 sm:p-5 text-sm text-emerald-100 space-y-1.5">
-          <div className="font-bold text-emerald-300 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4" />
-            Nothing is broken — your studio is already working at ₹0!
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 mb-2">
+              <Crown className="w-3.5 h-3.5" /> Owner Admin Panel
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+              Settings, API Keys &amp; All Projects
+            </h1>
+            <p className="text-sm text-slate-400 mt-1">
+              Signed in as <strong>{ownerInfo?.name}</strong>{ownerInfo?.email ? ` (${ownerInfo.email})` : ""}. Only owner accounts can view or access this page.
+            </p>
           </div>
-          <p className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-            <strong>FFmpeg MP4 export</strong>, Smart Script Splitter, viral Shorts presets, 6 photorealistic backdrops, manual uploads, and live English/Telugu voice previews are already active with zero keys. The items marked <strong>Optional</strong> below are external AI/cloud add-ons you only need to add if you want paid API automation.
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="studio-card rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-slate-400">Total Projects (All Users)</div>
+              <div className="text-2xl font-bold text-white mt-1 tabular-nums">{summary.projectsCount}</div>
+            </div>
+            <ShieldCheck className="w-6 h-6 text-amber-300" />
+          </div>
+          <div className="studio-card rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <div className="text-xs text-slate-400">Active Creators</div>
+              <div className="text-2xl font-bold text-white mt-1 tabular-nums">{summary.usersCount}</div>
+            </div>
+            <Users className="w-6 h-6 text-fuchsia-300" />
+          </div>
           <div className="studio-card rounded-2xl p-4 flex items-center justify-between">
             <div>
               <div className="text-xs text-slate-400">Tracked API Calls</div>
@@ -57,14 +159,54 @@ export default function SettingsPage() {
             </div>
             <DollarSign className="w-6 h-6 text-emerald-300" />
           </div>
-          <div className="studio-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs text-slate-400">Key Security</div>
-              <div className="text-sm font-semibold text-emerald-300 mt-1">Server-Side Only</div>
-            </div>
-            <ShieldCheck className="w-6 h-6 text-violet-300" />
-          </div>
         </div>
+
+        {/* All Users' Projects (Owner Only) */}
+        <section className="studio-card rounded-2xl p-5 space-y-3">
+          <h2 className="font-bold text-white flex items-center gap-2">
+            <Users className="w-4 h-4 text-amber-300" /> All Projects Across Users ({allProjects.length})
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-slate-400 border-b border-[#252b54]">
+                <tr>
+                  <th className="py-2 pr-4">Project</th>
+                  <th className="py-2 pr-4">Creator / Owner</th>
+                  <th className="py-2 pr-4">Mode</th>
+                  <th className="py-2 pr-4">Scenes</th>
+                  <th className="py-2 pr-4">Updated</th>
+                  <th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1e2449]">
+                {allProjects.map((p) => (
+                  <tr key={p.id}>
+                    <td className="py-2.5 pr-4 font-semibold text-white">{p.title}</td>
+                    <td className="py-2.5 pr-4 text-slate-300">{p.ownerEmail}</td>
+                    <td className="py-2.5 pr-4 uppercase text-violet-300">{p.animationMode} · {p.aspectRatio}</td>
+                    <td className="py-2.5 pr-4 tabular-nums">{p.scenesCount}</td>
+                    <td className="py-2.5 pr-4 text-slate-400">{new Date(p.updatedAt).toLocaleDateString()}</td>
+                    <td className="py-2.5 text-right whitespace-nowrap">
+                      <Link
+                        href={`/studio/${p.id}`}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-violet-600/25 hover:bg-violet-600/45 text-violet-200 mr-1.5"
+                      >
+                        <ExternalLink className="w-3 h-3" /> Open
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteProject(p.id, p.title)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/35 text-rose-200"
+                      >
+                        <Trash2 className="w-3 h-3" /> Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         <section className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

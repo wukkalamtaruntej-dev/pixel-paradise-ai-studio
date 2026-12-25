@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { runExportJob } from "@/lib/exportJob";
 import { exportSchema } from "@/lib/schemas";
 import { newId, readDb, writeDb } from "@/lib/store";
 
 export async function POST(req: Request) {
+  const actor = await getSessionActor();
   const body = await req.json();
   const parsed = exportSchema.safeParse(body);
   if (!parsed.success) {
@@ -12,6 +14,7 @@ export async function POST(req: Request) {
   const db = readDb();
   const project = db.projects.find((p) => p.id === parsed.data.projectId);
   if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+  if (!canModifyProject(actor, project)) return projectForbiddenResponse();
   if (!project.scenes.length) {
     return NextResponse.json({ error: "Add at least one scene before exporting." }, { status: 400 });
   }

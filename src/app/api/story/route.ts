@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { pickDemoBackdrop, splitScriptLocally } from "@/lib/prompts";
 import { generateStoryWithLLM, NeedsConfigurationError } from "@/lib/providers/llm";
 import { storyGenerateSchema } from "@/lib/schemas";
@@ -7,6 +8,7 @@ import { newId, readDb, writeDb } from "@/lib/store";
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = storyGenerateSchema.safeParse(body);
     if (!parsed.success) {
@@ -25,6 +27,7 @@ export async function POST(req: Request) {
     const db = readDb();
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
     if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    if (!canModifyProject(actor, project)) return projectForbiddenResponse();
 
     const selectedChars = db.characters.filter((c) => parsed.data.characterIds.includes(c.id));
     project.characterIds = parsed.data.characterIds;

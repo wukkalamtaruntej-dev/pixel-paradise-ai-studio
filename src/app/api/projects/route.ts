@@ -1,14 +1,18 @@
 import { NextResponse } from "next/server";
+import { canAccessProject, getSessionActor } from "@/lib/auth";
 import { createProjectSchema } from "@/lib/schemas";
 import { newId, readDb, writeDb } from "@/lib/store";
 
 export async function GET() {
+  const actor = await getSessionActor();
   const db = readDb();
-  return NextResponse.json({ projects: db.projects });
+  const projects = db.projects.filter((p) => canAccessProject(actor, p));
+  return NextResponse.json({ projects, isOwner: actor.isOwner, role: actor.role });
 }
 
 export async function POST(req: Request) {
   try {
+    const actor = await getSessionActor();
     const body = await req.json();
     const parsed = createProjectSchema.safeParse(body);
     if (!parsed.success) {
@@ -33,6 +37,13 @@ export async function POST(req: Request) {
       voiceSettings: [
         { speaker: "NARRATOR", voiceType: "friendly_narrator" as const, speed: 0.98, pitch: 0 },
       ],
+      ...(actor.id
+        ? {
+            ownerUserId: actor.id,
+            ownerEmail: actor.email || undefined,
+            ownerName: actor.name,
+          }
+        : {}),
       createdAt: now,
       updatedAt: now,
     };
