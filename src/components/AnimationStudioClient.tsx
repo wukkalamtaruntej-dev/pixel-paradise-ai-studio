@@ -516,7 +516,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
 
       const jobId = eData.job.id;
       for (let i = 0; i < 60; i++) {
-        await new Promise((r) => setTimeout(r, 1200));
+        await new Promise((r) => setTimeout(r, 500));
         const st = await (await fetch(`/api/export/${jobId}`)).json();
         setExportPct(Math.max(25, st.job.progress || 30));
         if (st.job.status === "completed" && st.job.outputUrl) {
@@ -798,7 +798,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       src={activeScene.imageUrl}
                       alt={activeScene.title}
                       onClick={togglePlay}
-                      className={`w-full h-full object-cover cursor-pointer transition-transform duration-[4000ms] ease-out ${isPlaying ? "scale-110" : "scale-100"}`}
+                      className="w-full h-full object-cover cursor-pointer pp-kenburns-live"
                     />
                   )}
                   {captionStyle !== "none" && (activeScene.subtitleText || activeScene.narration) && (

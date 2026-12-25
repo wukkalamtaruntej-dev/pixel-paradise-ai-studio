@@ -429,6 +429,23 @@ export function CreateHomeStudio() {
   const [error, setError] = useState("");
   const [stages, setStages] = useState<PipelineStage[] | null>(null);
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
+  const [fanPaused, setFanPaused] = useState(false);
+  const [tickSec, setTickSec] = useState(0);
+
+  useEffect(() => {
+    if (fanPaused) return;
+    const id = window.setInterval(() => {
+      setActiveReelIdx((i) => (i + 1) % FEATURED_REELS.length);
+    }, 4500);
+    return () => window.clearInterval(id);
+  }, [fanPaused]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setTickSec((s) => (s + 1) % 3600);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     fetch("/api/projects")
@@ -531,9 +548,7 @@ export function CreateHomeStudio() {
       if (!res.ok) throw new Error(data.error || "Could not create video project.");
       setStages(data.pipelineStages || []);
       setCreatedProjectId(data.project.id);
-      window.setTimeout(() => {
-        router.push(`/studio/${data.project.id}`);
-      }, 700);
+      router.push(`/studio/${data.project.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -641,29 +656,40 @@ export function CreateHomeStudio() {
           {/* LEFT: Headline + Film-Slate Composer Deck */}
           <div className="lg:col-span-7 space-y-6">
             <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-cyan-400/25 bg-cyan-950/35 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+              <div className="pp-fade-up inline-flex items-center gap-2 px-3 py-1 rounded-md border border-cyan-400/25 bg-cyan-950/35 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
                 Scene Slate • Free ₹0 Pipeline
               </div>
-              <h1 className="text-3xl sm:text-5xl xl:text-[54px] font-black tracking-tight leading-[1.06] text-white">
+              <h1
+                style={{ animationDelay: "70ms" }}
+                className="pp-fade-up text-3xl sm:text-5xl xl:text-[54px] font-black tracking-tight leading-[1.06] text-white"
+              >
                 Turn one script into a{" "}
-                <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">
+                <span className="pp-gradient-flow bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">
                   living animated world.
                 </span>
               </h1>
-              <p className="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
+              <p
+                style={{ animationDelay: "140ms" }}
+                className="pp-fade-up text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed"
+              >
                 Paste a scene or describe an idea. Pixel Paradise designs fresh characters, directs every shot, adds English or Telugu voices, and exports real MP4 videos.
               </p>
             </div>
 
             {/* Film-Slate Composer Deck */}
-            <div className="pp-slate-card rounded-2xl overflow-hidden">
+            <div style={{ animationDelay: "200ms" }} className="pp-fade-up pp-slate-card rounded-2xl overflow-hidden">
               {/* Top Film Perforation & Timecode Slate Bar */}
               <div className="h-1.5 pp-perforations opacity-50" />
               <div className="px-4 py-2.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 bg-black/25">
                 <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
-                  <span className="text-fuchsia-400 font-bold">● REC</span>
-                  <span>00:00:{String(targetDurationSec || 45).padStart(2, "0")}:00</span>
+                  <span className="inline-flex items-center gap-1 text-fuchsia-400 font-bold">
+                    <span className="pp-rec-dot inline-block w-2 h-2 rounded-full bg-fuchsia-400" />
+                    REC
+                  </span>
+                  <span>
+                    00:{String(Math.floor(tickSec / 60)).padStart(2, "0")}:{String(tickSec % 60).padStart(2, "0")}:{String((tickSec * 7) % 24).padStart(2, "0")}
+                  </span>
                   <span className="hidden sm:inline text-slate-600">•</span>
                   <span className="hidden sm:inline text-cyan-300/90">{aspectRatio}</span>
                 </div>
@@ -792,10 +818,10 @@ export function CreateHomeStudio() {
                     type="button"
                     disabled={creating}
                     onClick={() => void handleGenerate()}
-                    className="pp-cta-btn px-5 h-10 rounded-xl text-sm font-bold text-white inline-flex items-center gap-2 disabled:opacity-60"
+                    className="pp-cta-btn pp-cta-sheen px-5 h-10 rounded-xl text-sm font-bold text-white inline-flex items-center gap-2 disabled:opacity-60"
                   >
                     {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    <span>{creating ? "Directing..." : "Generate Film"}</span>
+                    <span>{creating ? "Opening Studio..." : "Generate Film"}</span>
                     {!creating && <ArrowRight className="w-4 h-4" />}
                   </button>
                 </div>
@@ -804,7 +830,7 @@ export function CreateHomeStudio() {
 
             {/* Collapsible Ideas Grid */}
             {castOpen && (
-              <div className="rounded-xl border border-violet-400/25 bg-[#0c1029]/95 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-2xl">
+              <div className="rounded-xl border border-violet-400/25 pp-pop-in bg-[#0c1029]/95 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-2xl">
                 {STORY_LIBRARY.slice(0, 8).map((card) => (
                   <button
                     key={card.id}
@@ -824,7 +850,7 @@ export function CreateHomeStudio() {
 
             {/* Collapsible Style & Options Drawer */}
             {styleOpen && (
-              <div className="rounded-xl border border-violet-400/25 bg-[#0c1029]/95 p-4 space-y-4 shadow-2xl text-xs">
+              <div className="rounded-xl border border-violet-400/25 pp-pop-in bg-[#0c1029]/95 p-4 space-y-4 shadow-2xl text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white">Direction, Language &amp; Character Options</span>
                   <button type="button" onClick={() => setStyleOpen(false)} className="text-slate-400 hover:text-white">
@@ -919,7 +945,7 @@ export function CreateHomeStudio() {
 
             {/* Collapsible Reference Video Drawer */}
             {showRefBox && (
-              <div className="rounded-xl border border-dashed border-cyan-400/35 bg-[#0c1029]/95 p-4 space-y-3 text-xs shadow-2xl">
+              <div className="rounded-xl border border-dashed border-cyan-400/35 pp-pop-in bg-[#0c1029]/95 p-4 space-y-3 text-xs shadow-2xl">
                 {!refVideo ? (
                   <label className="flex flex-col items-center justify-center py-4 px-4 rounded-lg border border-white/12 bg-[#070918] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
                     {refUploading ? (
@@ -1018,15 +1044,19 @@ export function CreateHomeStudio() {
           </div>
 
           {/* RIGHT: Interactive 3D Tilted Storyboard Poster Fan */}
-          <div className="lg:col-span-5 flex flex-col items-center gap-5">
+          <div
+            style={{ animationDelay: "260ms" }}
+            onMouseEnter={() => setFanPaused(true)}
+            onMouseLeave={() => setFanPaused(false)}
+            className="pp-fade-up lg:col-span-5 flex flex-col items-center gap-5"
+          >
             <div className="relative w-full max-w-[380px] h-[390px] sm:h-[430px] flex items-center justify-center">
               {/* Back-Left Tilted Card */}
               <button
                 type="button"
                 aria-label={`Preview ${prevReel.title}`}
                 onClick={() => setActiveReelIdx((activeReelIdx + FEATURED_REELS.length - 1) % FEATURED_REELS.length)}
-                className="absolute left-0 sm:left-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-90 transition-all duration-300 shadow-2xl"
-                style={{ transform: "rotate(-10deg) translateX(6px)" }}
+                className="pp-fan-left absolute left-0 sm:left-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-95 transition-opacity duration-300 shadow-2xl"
               >
                 <img src={prevReel.poster} alt={prevReel.title} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-[#060816]/45" />
@@ -1037,8 +1067,7 @@ export function CreateHomeStudio() {
                 type="button"
                 aria-label={`Preview ${nextReel.title}`}
                 onClick={() => setActiveReelIdx((activeReelIdx + 1) % FEATURED_REELS.length)}
-                className="absolute right-0 sm:right-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-90 transition-all duration-300 shadow-2xl"
-                style={{ transform: "rotate(10deg) translateX(-6px)" }}
+                className="pp-fan-right absolute right-0 sm:right-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-95 transition-opacity duration-300 shadow-2xl"
               >
                 <img src={nextReel.poster} alt={nextReel.title} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-[#060816]/45" />
@@ -1046,12 +1075,13 @@ export function CreateHomeStudio() {
 
               {/* Front Active Poster Card */}
               <button
+                key={activeReel.id}
                 type="button"
                 onClick={() => {
                   const found = STORY_LIBRARY.find((s) => s.id === activeReel.storyId);
                   if (found) applyStory(found);
                 }}
-                className="pp-poster-hover relative z-10 w-[228px] sm:w-[258px] aspect-[3/4] rounded-2xl overflow-hidden border border-violet-300/40 shadow-[0_30px_80px_rgba(2,4,14,0.85)] text-left group"
+                className="pp-fan-front pp-pop-in pp-poster-hover relative z-10 w-[228px] sm:w-[258px] aspect-[3/4] rounded-2xl overflow-hidden border border-violet-300/45 shadow-[0_30px_80px_rgba(2,4,14,0.85),0_0_40px_-10px_rgba(168,85,247,0.45)] text-left group"
               >
                 <img src={activeReel.poster} alt={activeReel.title} className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#060816] via-[#060816]/20 to-black/25" />

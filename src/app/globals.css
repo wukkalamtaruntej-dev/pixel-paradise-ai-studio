@@ -429,6 +429,139 @@ input[type="checkbox"]:checked {
   box-shadow: 0 24px 52px rgba(2, 4, 14, 0.78), 0 0 28px -8px rgba(168, 85, 247, 0.45);
 }
 
+/* ============================================================================
+   Live Cantina-Energy Motion System (Stagger, Sheen, Floating Fan, Ken Burns)
+   ============================================================================ */
+@keyframes ppFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pp-fade-up {
+  animation: ppFadeUp 580ms var(--pp-ease-smooth) both;
+}
+
+@keyframes ppPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pp-pop-in {
+  animation: ppPopIn 240ms var(--pp-ease-spring) both;
+}
+
+@keyframes ppGradientFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.pp-gradient-flow {
+  background-size: 220% 220%;
+  animation: ppGradientFlow 5.5s ease infinite;
+}
+
+@keyframes ppCtaSheen {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  55%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+
+.pp-cta-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.pp-cta-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  animation: ppCtaSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ppRecBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.82); }
+}
+
+.pp-rec-dot {
+  animation: ppRecBlink 1.3s ease-in-out infinite;
+}
+
+@keyframes ppFanFront {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(0.8deg); }
+}
+
+@keyframes ppFanLeft {
+  0%, 100% { transform: rotate(-10deg) translate3d(6px, 0px, 0); }
+  50% { transform: rotate(-12deg) translate3d(2px, -9px, 0); }
+}
+
+@keyframes ppFanRight {
+  0%, 100% { transform: rotate(10deg) translate3d(-6px, 0px, 0); }
+  50% { transform: rotate(12deg) translate3d(-2px, 8px, 0); }
+}
+
+.pp-fan-front {
+  animation: ppFanFront 5.4s ease-in-out infinite;
+}
+
+.pp-fan-left {
+  animation: ppFanLeft 6.2s ease-in-out infinite;
+}
+
+.pp-fan-right {
+  animation: ppFanRight 6.8s ease-in-out infinite;
+}
+
+@keyframes ppKenBurns {
+  0% { transform: scale(1.0) translate3d(0%, 0%, 0); }
+  50% { transform: scale(1.11) translate3d(-1.8%, -1.2%, 0); }
+  100% { transform: scale(1.04) translate3d(1.2%, 0.6%, 0); }
+}
+
+.pp-kenburns-live {
+  animation: ppKenBurns 9s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.pp-spring-press {
+  transition: transform 200ms var(--pp-ease-spring), border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
+}
+
+.pp-spring-press:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.025);
+}
+
+.pp-spring-press:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+@keyframes ppCanvasGlow {
+  0%, 100% { filter: brightness(1) saturate(1); }
+  50% { filter: brightness(1.08) saturate(1.12); }
+}
+
+.pp-stage-glow {
+  animation: ppCanvasGlow 8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pp-aurora-bg,
   .pp-cursor-aura,
