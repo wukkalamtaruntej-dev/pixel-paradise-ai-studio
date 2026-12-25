@@ -26,6 +26,9 @@ export function getDimensions(resolution: "720p" | "1080p", aspect: AspectRatio)
   if (aspect === "9:16") {
     return resolution === "1080p" ? { w: 1080, h: 1920 } : { w: 720, h: 1280 };
   }
+  if (aspect === "1:1") {
+    return resolution === "1080p" ? { w: 1080, h: 1080 } : { w: 720, h: 720 };
+  }
   return resolution === "1080p" ? { w: 1920, h: 1080 } : { w: 1280, h: 720 };
 }
 
@@ -45,7 +48,7 @@ function escAss(text: string): string {
 
 function pickWordAccent(word: string, idx: number, speaker: string): string {
   const clean = word.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-  const power = new Set(["WHY", "NONE", "WAIT", "STOP", "NEVER", "SECRET", "FINALLY", "STORM", "SUN", "FOREST", "BROKEN", "CRACKED", "TOUCH", "SIGHT", "TOUCHED", "SHOULDERS", "BORN", "TEN", "YEARS", "YES", "QUIT", "TWO", "PART", "POWER", "LIGHTNING", "DARK", "SILENT"]);
+  const power = new Set(["WHY", "NONE", "WAIT", "STOP", "NEVER", "SECRET", "FINALLY", "STORM", "SUN", "FOREST", "BROKEN", "CRACKED", "TOUCH", "SIGHT", "TOUCHED", "SHOULDERS", "BORN", "TEN", "YEARS", "YES", "QUIT", "TWO", "PART", "POWER", "LIGHTNING", "DARK", "SILENT", "ROOTS", "WATER", "TREE", "XYLEM", "NUTRIENTS"]);
   if (speaker && speaker !== "NARRATOR" && idx % 3 === 0) return "&H00FFE66D&"; // bright cyan (BGR)
   if (power.has(clean)) return "&H0000D8FF&"; // vivid yellow-gold (BGR)
   if (idx % 4 === 2) return "&H0080FFAA&"; // bright mint-green (BGR)
@@ -63,9 +66,9 @@ function buildShortsAss(params: {
   shorts?: ExportShortsOptions;
 }): string | null {
   const { scene, sceneIndex, totalScenes, duration, w, h, shorts } = params;
-  const captionStyle = shorts?.captionStyle || "word_pop";
+  const captionStyle = shorts?.captionStyle || "bold_outline";
   const isVertical = h > w;
-  const fullText = scene.dialogues.map((d) => d.text).join(" ").trim() || scene.description || "";
+  const fullText = (scene.subtitleText || scene.dialogues.map((d) => d.text).join(" ") || scene.description || "").trim();
   const speaker = scene.dialogues[0]?.speaker || "NARRATOR";
   const hookTitle = shorts?.hookTitle?.trim() || "";
   const showHook = Boolean(hookTitle) && (sceneIndex === 0 || (shorts?.blurFrame && isVertical));
@@ -148,7 +151,14 @@ function buildShortsAss(params: {
         `Dialogue: 1,${fmtAssTime(st)},${fmtAssTime(en)},WordPop,,0,0,0,,{\\fscx122\\fscy122\\t(0,95,\\fscx100\\fscy100)\\c${color}}${label}`
       );
     });
-  } else if ((captionStyle === "action_hook" || captionStyle === "bold") && words.length > 0 && !(endTop && isFinal)) {
+  } else if (
+    (captionStyle === "action_hook" ||
+      captionStyle === "bold" ||
+      captionStyle === "bold_outline" ||
+      captionStyle === "word_highlight") &&
+    words.length > 0 &&
+    !(endTop && isFinal)
+  ) {
     const chunks: string[][] = [];
     for (let i = 0; i < words.length; i += 4) chunks.push(words.slice(i, i + 4));
     const perChunk = Math.max(0.8, (duration - 0.1) / chunks.length);
@@ -157,9 +167,12 @@ function buildShortsAss(params: {
       const en = ci === chunks.length - 1 ? duration : (ci + 1) * perChunk;
       const formatted = chunk
         .map((w, wi) => {
-          const upper = escAss(w.toUpperCase());
-          const highlight = wi === chunk.length - 1 || (w.replace(/[^A-Za-z]/g, "").length >= 6 && wi === 1);
-          return highlight ? `{\\c&H0000D8FF&}${upper}{\\c&H00FFFFFF&}` : upper;
+          const textOut = captionStyle === "action_hook" ? escAss(w.toUpperCase()) : escAss(w);
+          const highlight =
+            captionStyle === "bold_outline"
+              ? false
+              : wi === chunk.length - 1 || (w.replace(/[^A-Za-z]/g, "").length >= 6 && wi === 1);
+          return highlight ? `{\\c&H0000D8FF&}${textOut}{\\c&H00FFFFFF&}` : textOut;
         })
         .join(" ");
       lines.push(

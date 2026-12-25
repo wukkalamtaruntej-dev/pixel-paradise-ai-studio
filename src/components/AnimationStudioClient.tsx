@@ -1,0 +1,851 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Copy,
+  CopyPlus,
+  Download,
+  Edit3,
+  Layers,
+  Loader2,
+  Mic,
+  Pause,
+  Play,
+  Plus,
+  Save,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import { render2DRiggedFrame } from "@/lib/rigged2DRenderer";
+import type {
+  AspectRatio,
+  CaptionStyle,
+  Project,
+  ProjectCharacter,
+  Scene,
+  VoiceType,
+} from "@/types/studio";
+
+function fmt(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+export function AnimationStudioClient({ projectId }: { projectId: string }) {
+  const [project, setProject] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playhead, setPlayhead] = useState(0);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [showPrompts, setShowPrompts] = useState(false);
+  const [showStages, setShowStages] = useState(false);
+  const [editingChar, setEditingChar] = useState<ProjectCharacter | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState("");
+  const [exportPct, setExportPct] = useState(0);
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mediaCache = useRef<Record<string, HTMLImageElement | HTMLVideoElement>>({});
+  const lastSpokenRef = useRef<number>(-1);
+
+  const flash = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((c) => (c === msg ? "" : c)), 2800);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setProject(data.project);
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const scenes = project?.scenes || [];
+  const characters = project?.projectCharacters || [];
+  const activeScene: Scene | undefined = scenes[selectedIdx] || scenes[0];
+  const aspect: AspectRatio = project?.aspectRatio || "9:16";
+  const captionStyle: CaptionStyle = project?.captionStyle || "bold_outline";
+  const totalSec = Math.max(1, scenes.reduce((a, s) => a + (s.durationSec || 5), 0));
+
+  const dims = aspect === "9:16" ? { w: 540, h: 960 } : aspect === "1:1" ? { w: 720, h: 720 } : { w: 960, h: 540 };
+
+  const sceneAt = useCallback(
+    (t: number) => {
+      let acc = 0;
+      for (let i = 0; i < scenes.length; i++) {
+        const d = scenes[i].durationSec || 5;
+        if (t < acc + d || i === scenes.length - 1) {
+          return {
+            idx: i,
+            scene: scenes[i],
+            progress: Math.min(1, Math.max(0, (t - acc) / d)),
+          };
+        }
+        acc += d;
+      }
+      return { idx: 0, scene: scenes[0], progress: 0 };
+    },
+    [scenes]
+  );
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!voiceOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      if (!text.trim()) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = /[\u0C00-\u0C7F]/.test(text) ? "te-IN" : "en-US";
+      u.rate = 0.96;
+      window.speechSynthesis.speak(u);
+    },
+    [voiceOn]
+  );
+
+  const stopSpeech = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  // Live 30 FPS 2D Rigged Animation Canvas Loop
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const clock = now / 1000;
+
+      if (isPlaying && scenes.length) {
+        setPlayhead((prev) => {
+          const next = prev + dt;
+          if (next >= totalSec) {
+            setIsPlaying(false);
+            stopSpeech();
+            return 0;
+          }
+          const cur = sceneAt(next);
+          if (cur.idx !== lastSpokenRef.current) {
+            lastSpokenRef.current = cur.idx;
+            setSelectedIdx(cur.idx);
+            const txt = cur.scene.subtitleText || cur.scene.dialogues.map((d) => d.text).join(" ");
+            speak(txt);
+          }
+          return next;
+        });
+      }
+
+      const canvas = canvasRef.current;
+      if (canvas && scenes.length) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          const cur = sceneAt(playhead);
+          const customUrl = cur.scene.lipsyncVideoUrl || cur.scene.videoUrl;
+          let mediaEl: HTMLImageElement | HTMLVideoElement | null = null;
+          if (customUrl) {
+            const cached = mediaCache.current[customUrl];
+            if (!cached) {
+              const v = document.createElement("video");
+              v.src = customUrl;
+              v.muted = true;
+              v.loop = true;
+              v.playsInline = true;
+              void v.play().catch(() => {});
+              mediaCache.current[customUrl] = v;
+              mediaEl = v;
+            } else {
+              mediaEl = cached;
+            }
+          }
+          render2DRiggedFrame({
+            ctx,
+            w: canvas.width,
+            h: canvas.height,
+            scene: cur.scene,
+            characters,
+            progress: isPlaying ? cur.progress : 0.35 + 0.1 * Math.sin(clock * 0.8),
+            clock,
+            isPlaying,
+            captionStyle,
+            uploadedMedia: mediaEl,
+          });
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [isPlaying, playhead, scenes, characters, captionStyle, sceneAt, totalSec, speak, stopSpeech]);
+
+  const togglePlay = () => {
+    const next = !isPlaying;
+    setIsPlaying(next);
+    if (next && scenes.length) {
+      const cur = sceneAt(playhead);
+      lastSpokenRef.current = cur.idx;
+      speak(cur.scene.subtitleText || cur.scene.dialogues.map((d) => d.text).join(" "));
+    } else {
+      stopSpeech();
+    }
+  };
+
+  const jumpToScene = (idx: number) => {
+    if (!scenes.length) return;
+    const clamped = Math.max(0, Math.min(scenes.length - 1, idx));
+    setSelectedIdx(clamped);
+    let acc = 0;
+    for (let i = 0; i < clamped; i++) acc += scenes[i].durationSec || 5;
+    setPlayhead(acc);
+    lastSpokenRef.current = clamped;
+  };
+
+  const saveAll = async (nextScenes?: Scene[], nextChars?: ProjectCharacter[]) => {
+    if (!project) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/scenes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          action: "replace_all",
+          scenes: nextScenes || project.scenes,
+          projectCharacters: nextChars || project.projectCharacters,
+        }),
+      });
+      if (!res.ok) throw new Error("Save failed");
+      const data = await res.json();
+      setProject(data.project);
+      flash("Saved project!");
+    } catch {
+      flash("Could not save changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sceneAction = async (action: "add" | "delete" | "duplicate" | "approve" | "reorder", sceneId?: string, direction?: "left" | "right") => {
+    if (!project) return;
+    const res = await fetch("/api/scenes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: project.id, action, sceneId, direction }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    setProject(data.project);
+    if (action === "add") setSelectedIdx(Math.max(0, data.project.scenes.length - 1));
+    if (action === "delete") setSelectedIdx((i) => Math.max(0, i - 1));
+    flash(`Scene ${action} done`);
+  };
+
+  const updateActive = (patch: Partial<Scene>) => {
+    if (!project || !activeScene) return;
+    const next = project.scenes.map((s, i) => (i === selectedIdx ? { ...s, ...patch } : s));
+    setProject({ ...project, scenes: next });
+  };
+
+  const uploadSceneClip = async (file: File) => {
+    if (!project || !activeScene) return;
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("projectId", project.id);
+    fd.append("sceneId", activeScene.id);
+    const endpoint = file.type.startsWith("video/") ? "/api/videos/upload" : "/api/images/upload";
+    const res = await fetch(endpoint, { method: "POST", body: fd });
+    if (!res.ok) {
+      flash("Upload failed.");
+      return;
+    }
+    const data = await res.json();
+    setProject(data.project);
+    flash(`Uploaded ${file.name}`);
+  };
+
+  const handleExportMp4 = async () => {
+    if (!project || exporting || !scenes.length) return;
+    setExporting(true);
+    setExportUrl(null);
+    setExportPct(5);
+    setExportMsg("Rendering 2D animated scene snapshots...");
+    try {
+      // Save latest edits first
+      await fetch("/api/scenes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          action: "replace_all",
+          scenes: project.scenes,
+          projectCharacters: project.projectCharacters,
+        }),
+      });
+
+      // Render each 2D rigged scene (without burned subtitles — FFmpeg libass burns crisp subtitles!)
+      const off = document.createElement("canvas");
+      off.width = dims.w;
+      off.height = dims.h;
+      const octx = off.getContext("2d");
+      if (octx) {
+        for (let i = 0; i < scenes.length; i++) {
+          const sc = scenes[i];
+          if (sc.videoUrl || sc.lipsyncVideoUrl) continue; // preserve real uploaded/generated video clips!
+          render2DRiggedFrame({
+            ctx: octx,
+            w: off.width,
+            h: off.height,
+            scene: sc,
+            characters,
+            progress: 0.45,
+            clock: 1.2 + i * 0.4,
+            isPlaying: true,
+            captionStyle: "none",
+          });
+          const blob = await new Promise<Blob | null>((res) => off.toBlob(res, "image/png"));
+          if (blob) {
+            const fd = new FormData();
+            fd.append("file", new File([blob], `scene-${i + 1}.png`, { type: "image/png" }));
+            fd.append("projectId", project.id);
+            fd.append("sceneId", sc.id);
+            await fetch("/api/images/upload", { method: "POST", body: fd });
+          }
+          setExportPct(Math.round(5 + ((i + 1) / scenes.length) * 20));
+        }
+      }
+
+      setExportMsg("Encoding real H.264 + AAC MP4 via FFmpeg...");
+      const eRes = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          resolution: "720p",
+          includeFades: true,
+          allowStillFallback: true,
+          shorts: { captionStyle },
+        }),
+      });
+      const eData = await eRes.json();
+      if (!eRes.ok) throw new Error(eData.error || "Export failed.");
+
+      const jobId = eData.job.id;
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const st = await (await fetch(`/api/export/${jobId}`)).json();
+        setExportPct(Math.max(25, st.job.progress || 30));
+        if (st.job.status === "completed" && st.job.outputUrl) {
+          setExportUrl(st.job.outputUrl);
+          const a = document.createElement("a");
+          a.href = st.job.outputUrl;
+          a.download = `${project.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.mp4`;
+          a.click();
+          flash("MP4 downloaded!");
+          return;
+        }
+        if (st.job.status === "failed") throw new Error(st.job.errorMessage || "Export failed.");
+      }
+      throw new Error("Export timed out.");
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Export failed.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#070a1a] flex items-center justify-center text-slate-300 text-sm gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-violet-400" /> Loading Animation Studio...
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className="min-h-screen bg-[#070a1a] flex flex-col items-center justify-center text-slate-300 gap-4 p-6">
+        <p>Project not found.</p>
+        <Link href="/" className="studio-btn-primary">Create New Video</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#070a1a] text-slate-100">
+      {/* Studio Top Bar */}
+      <header className="h-14 px-3 sm:px-5 border-b border-[#252b54] bg-[#0b0e23]/95 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Link href="/" className="text-xs px-2.5 py-1.5 rounded-lg border border-[#2c3364] hover:bg-[#171c3d] text-slate-300 shrink-0">
+            ← New
+          </Link>
+          <input
+            value={project.title}
+            onChange={(e) => setProject({ ...project, title: e.target.value })}
+            className="bg-transparent font-bold text-sm text-white focus:outline-none focus:bg-[#151a3b] px-2 py-1 rounded-lg truncate max-w-[200px] sm:max-w-[300px]"
+          />
+          <span className="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-semibold">
+            {project.engine === "2d_scripted" ? "2D Scripted (₹0 CPU)" : project.engine || "auto"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowStages((v) => !v)}
+            className="studio-btn-secondary py-1.5 px-2.5 text-xs hidden sm:inline-flex"
+          >
+            Pipeline Status
+          </button>
+          <button
+            type="button"
+            onClick={() => void saveAll()}
+            disabled={saving}
+            className="studio-btn-secondary py-1.5 px-3 text-xs"
+          >
+            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportMp4()}
+            disabled={exporting}
+            className="studio-btn-primary py-1.5 px-3.5 text-xs"
+          >
+            {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+            {exporting ? `${exportPct}%` : "Export MP4"}
+          </button>
+        </div>
+      </header>
+
+      {/* Main 3-Column Workspace */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        {/* LEFT PANEL: Story, Auto-Detected Characters, Scene List */}
+        <aside className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-[#232952] bg-[#0c1026] p-3.5 overflow-y-auto shrink-0 space-y-4">
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Project Summary</div>
+            <p className="text-xs text-slate-300 leading-relaxed">{project.script?.summary || project.description}</p>
+            <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
+              <span className="px-2 py-0.5 rounded bg-[#161c40] text-violet-200">{aspect}</span>
+              <span className="px-2 py-0.5 rounded bg-[#161c40] text-cyan-200">{project.visualStyle.replace(/_/g, " ")}</span>
+              <span className="px-2 py-0.5 rounded bg-[#161c40] text-amber-200">{project.language}</span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Auto-Detected Characters ({characters.length})
+            </div>
+            <p className="text-[10px] text-slate-500">Extracted from your script — editing is optional.</p>
+            <div className="space-y-1.5">
+              {characters.map((ch) => (
+                <div key={ch.id} className="rounded-xl border border-[#282f5c] bg-[#111530] p-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-bold text-white truncate flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ch.primaryColor || "#8b5cf6" }} />
+                      {ch.name}
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate">{ch.species} • {ch.voiceType.replace(/_/g, " ")}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingChar(ch)}
+                    className="p-1.5 rounded-lg hover:bg-[#1e2550] text-slate-300"
+                    title="Optional edit"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Scenes ({scenes.length})</div>
+            <div className="space-y-1">
+              {scenes.map((sc, i) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => jumpToScene(i)}
+                  className={`w-full text-left px-2.5 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-2 ${
+                    i === selectedIdx
+                      ? "bg-violet-600/30 border-violet-400 text-white"
+                      : "bg-[#111530] border-[#252b54] text-slate-300 hover:border-violet-500/40"
+                  }`}
+                >
+                  <span className="truncate">{i + 1}. {sc.title}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {sc.approved && <Check className="w-3 h-3 text-emerald-400" />}
+                    <span className="text-[10px] font-mono text-slate-400">{sc.durationSec}s</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* CENTER PANEL: Live Animated Preview & Playback */}
+        <section className="flex-1 min-w-0 flex flex-col justify-between p-3 sm:p-4 gap-3 overflow-hidden">
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[260px] relative">
+            <div className="relative rounded-2xl overflow-hidden border border-[#2f376c] bg-[#050814] shadow-2xl">
+              <canvas
+                ref={canvasRef}
+                width={dims.w}
+                height={dims.h}
+                onClick={togglePlay}
+                className="block max-w-full max-h-[54vh] cursor-pointer"
+                style={{ aspectRatio: aspect === "9:16" ? "9 / 16" : aspect === "1:1" ? "1 / 1" : "16 / 9" }}
+              />
+              {exporting && (
+                <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-white p-4">
+                  <Loader2 className="w-7 h-7 animate-spin text-fuchsia-400" />
+                  <div className="text-xs font-semibold text-center">{exportMsg} ({exportPct}%)</div>
+                  <div className="w-48 h-2 rounded-full bg-white/15 overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all" style={{ width: `${exportPct}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {exportUrl && (
+              <a
+                href={exportUrl}
+                download
+                className="text-xs font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-500/40 px-3 py-1.5 rounded-full hover:underline"
+              >
+                Download Latest MP4 Ready ✓
+              </a>
+            )}
+
+            {/* Playback Bar */}
+            <div className="w-full max-w-xl flex items-center gap-3 studio-card px-4 py-2 rounded-full">
+              <button type="button" onClick={() => jumpToScene(selectedIdx - 1)} className="text-slate-300 hover:text-white"><SkipBack className="w-4 h-4" /></button>
+              <button type="button" onClick={togglePlay} className="w-8 h-8 rounded-full bg-gradient-to-r from-violet-600 to-pink-500 text-white flex items-center justify-center shrink-0">
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+              </button>
+              <button type="button" onClick={() => jumpToScene(selectedIdx + 1)} className="text-slate-300 hover:text-white"><SkipForward className="w-4 h-4" /></button>
+              <span className="text-xs font-mono tabular-nums text-slate-300 w-10">{fmt(playhead)}</span>
+              <input
+                type="range"
+                min={0}
+                max={1000}
+                value={Math.round((playhead / totalSec) * 1000)}
+                onChange={(e) => setPlayhead((Number(e.target.value) / 1000) * totalSec)}
+                className="flex-1 accent-violet-500"
+              />
+              <span className="text-xs font-mono tabular-nums text-slate-400 w-10 text-right">{fmt(totalSec)}</span>
+              <button type="button" onClick={() => { setVoiceOn((v) => !v); if (voiceOn) stopSpeech(); }} className="text-slate-300 hover:text-white" title="Toggle voice preview">
+                {voiceOn ? <Volume2 className="w-4 h-4 text-cyan-300" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
+              </button>
+            </div>
+          </div>
+
+          {/* BOTTOM PANEL: Visual Scene Timeline */}
+          <div className="studio-card rounded-2xl p-2.5 space-y-2 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1">
+              <div className="flex items-center gap-2 font-semibold text-white">
+                <Layers className="w-3.5 h-3.5 text-violet-300" />
+                Timeline ({scenes.length} scenes • {fmt(totalSec)})
+              </div>
+              <div className="flex items-center gap-1">
+                {activeScene && (
+                  <>
+                    <button type="button" onClick={() => void sceneAction("reorder", activeScene.id, "left")} className="p-1.5 rounded-lg hover:bg-[#1e244d] text-slate-300" title="Move left"><ChevronLeft className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => void sceneAction("reorder", activeScene.id, "right")} className="p-1.5 rounded-lg hover:bg-[#1e244d] text-slate-300" title="Move right"><ChevronRight className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => void sceneAction("approve", activeScene.id)} className="p-1.5 rounded-lg hover:bg-emerald-950/40 text-emerald-300" title="Approve scene"><Check className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => void sceneAction("duplicate", activeScene.id)} className="p-1.5 rounded-lg hover:bg-[#1e244d] text-slate-300" title="Duplicate"><CopyPlus className="w-3.5 h-3.5" /></button>
+                    <button type="button" onClick={() => { if (scenes.length > 1) void sceneAction("delete", activeScene.id); }} className="p-1.5 rounded-lg hover:bg-rose-950/40 text-rose-300" title="Delete"><Trash2 className="w-3.5 h-3.5" /></button>
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {scenes.map((sc, i) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => jumpToScene(i)}
+                  className={`shrink-0 w-36 rounded-xl border-2 p-2 text-left transition ${
+                    i === selectedIdx ? "border-violet-400 bg-violet-600/20" : "border-[#282f5c] bg-[#0f132c]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>#{i + 1}</span>
+                    <span>{sc.durationSec}s</span>
+                  </div>
+                  <div className="text-[11px] font-semibold text-white truncate mt-0.5">{sc.title}</div>
+                  <div className="text-[10px] text-cyan-300 truncate">
+                    {sc.diagramInstructions?.length ? `Diagram (${sc.diagramInstructions.length})` : sc.expression}
+                  </div>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => void sceneAction("add")}
+                className="shrink-0 w-24 h-[62px] rounded-xl border-2 border-dashed border-[#363e76] hover:border-violet-400 flex flex-col items-center justify-center text-[11px] text-slate-400 hover:text-white"
+              >
+                <Plus className="w-4 h-4" /> Add Scene
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT PANEL: Scene Action, Expression, Dialogue, Voice & Optional Advanced Prompts */}
+        {activeScene && (
+          <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-[#232952] bg-[#0c1026] p-3.5 overflow-y-auto shrink-0 space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-fuchsia-300" />
+                Scene {selectedIdx + 1} Inspector
+              </span>
+              <label className="cursor-pointer text-[11px] text-cyan-300 hover:underline inline-flex items-center gap-1">
+                <Upload className="w-3 h-3" /> Clip/Img
+                <input type="file" accept="video/*,image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadSceneClip(f); e.target.value = ""; }} />
+              </label>
+            </div>
+
+            <label className="block space-y-1 text-slate-400">
+              <span>Scene Action</span>
+              <textarea rows={2} value={activeScene.action || activeScene.description} onChange={(e) => updateActive({ action: e.target.value, description: e.target.value })} className="studio-input text-xs" />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-slate-400">
+                <span>Expression</span>
+                <select value={activeScene.expression} onChange={(e) => updateActive({ expression: e.target.value })} className="studio-input text-xs py-1.5">
+                  <option value="friendly">Friendly</option>
+                  <option value="happy">Happy</option>
+                  <option value="curious">Curious</option>
+                  <option value="surprised">Surprised</option>
+                  <option value="confused">Confused</option>
+                  <option value="sad">Sad</option>
+                  <option value="angry">Angry</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-slate-400">
+                <span>Gesture</span>
+                <select value={activeScene.gestures?.[0] || "explaining"} onChange={(e) => updateActive({ gestures: [e.target.value] })} className="studio-input text-xs py-1.5">
+                  <option value="explaining">Explaining</option>
+                  <option value="pointing">Pointing</option>
+                  <option value="waving">Waving</option>
+                  <option value="walking">Walking</option>
+                  <option value="talking">Talking</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-slate-400">
+                <span>Camera</span>
+                <select value={activeScene.cameraDirection} onChange={(e) => updateActive({ cameraDirection: e.target.value })} className="studio-input text-xs py-1.5">
+                  <option value="static">Fixed / Static</option>
+                  <option value="zoomIn">Slow Push In</option>
+                  <option value="zoomOut">Pull Back</option>
+                  <option value="panRight">Pan Right</option>
+                  <option value="panLeft">Pan Left</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-slate-400">
+                <span>Duration: {activeScene.durationSec}s</span>
+                <input type="range" min={2.5} max={15} step={0.5} value={activeScene.durationSec} onChange={(e) => updateActive({ durationSec: Number(e.target.value) })} className="w-full accent-violet-500 mt-2" />
+              </label>
+            </div>
+
+            <label className="block space-y-1 text-slate-400">
+              <span>Dialogue / Narration Subtitle</span>
+              <textarea
+                rows={3}
+                value={activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" ")}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const nextDlgs = activeScene.dialogues.length
+                    ? [{ ...activeScene.dialogues[0], text: val }, ...activeScene.dialogues.slice(1)]
+                    : [{ id: `dlg-${Date.now()}`, speaker: "NARRATOR", text: val }];
+                  updateActive({ subtitleText: val, narration: val, dialogues: nextDlgs });
+                }}
+                className="studio-input text-xs"
+              />
+            </label>
+
+            <label className="block space-y-1 text-slate-400">
+              <span>Background</span>
+              <input value={activeScene.background} onChange={(e) => updateActive({ background: e.target.value })} className="studio-input text-xs" />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => speak(activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" "))}
+              className="studio-btn-secondary w-full text-xs py-1.5"
+            >
+              <Mic className="w-3.5 h-3.5" /> Preview Scene Voice
+            </button>
+
+            {activeScene.diagramInstructions && activeScene.diagramInstructions.length > 0 && (
+              <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-2.5 space-y-1">
+                <div className="text-[11px] font-semibold text-cyan-200">Active 2D Diagrams</div>
+                <div className="flex flex-wrap gap-1">
+                  {activeScene.diagramInstructions.map((d) => (
+                    <span key={d.id} className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-100">{d.label}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Hidden-by-default Advanced Prompt Editor */}
+            <div className="pt-2 border-t border-[#252b54]">
+              <button
+                type="button"
+                onClick={() => setShowPrompts((v) => !v)}
+                className="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white py-1"
+              >
+                <span>Advanced Prompt Editor</span>
+                {showPrompts ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+              {showPrompts && (
+                <div className="space-y-2 pt-2">
+                  <label className="block space-y-1 text-slate-400">
+                    <span>Image Prompt</span>
+                    <textarea rows={3} value={activeScene.imagePrompt || ""} onChange={(e) => updateActive({ imagePrompt: e.target.value })} className="studio-input text-[11px]" />
+                  </label>
+                  <label className="block space-y-1 text-slate-400">
+                    <span>Animation Prompt</span>
+                    <textarea rows={3} value={activeScene.animationPrompt || ""} onChange={(e) => updateActive({ animationPrompt: e.target.value })} className="studio-input text-[11px]" />
+                  </label>
+                  <label className="block space-y-1 text-slate-400">
+                    <span>Negative Prompt</span>
+                    <textarea rows={2} value={activeScene.negativePrompt || ""} onChange={(e) => updateActive({ negativePrompt: e.target.value })} className="studio-input text-[11px]" />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(activeScene.animationPrompt || activeScene.imagePrompt || "");
+                        flash("Copied animation prompt!");
+                      } catch {
+                        flash("Prompt ready");
+                      }
+                    }}
+                    className="studio-btn-secondary w-full text-[11px] py-1.5"
+                  >
+                    <Copy className="w-3 h-3" /> Copy Animation Prompt
+                  </button>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Optional In-Project Character Edit Modal */}
+      {editingChar && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="studio-card rounded-2xl p-5 max-w-md w-full space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm">Edit Character (Optional)</h3>
+              <button type="button" onClick={() => setEditingChar(null)}><X className="w-4 h-4 text-slate-400" /></button>
+            </div>
+            <label className="block space-y-1 text-slate-400">
+              <span>Name</span>
+              <input value={editingChar.name} onChange={(e) => setEditingChar({ ...editingChar, name: e.target.value })} className="studio-input text-xs" />
+            </label>
+            <label className="block space-y-1 text-slate-400">
+              <span>Appearance</span>
+              <textarea rows={2} value={editingChar.appearance} onChange={(e) => setEditingChar({ ...editingChar, appearance: e.target.value })} className="studio-input text-xs" />
+            </label>
+            <label className="block space-y-1 text-slate-400">
+              <span>Voice Type</span>
+              <select value={editingChar.voiceType} onChange={(e) => setEditingChar({ ...editingChar, voiceType: e.target.value as VoiceType })} className="studio-input text-xs">
+                <option value="cute_child">Cute Child / Youthful</option>
+                <option value="funny_energetic">Funny Energetic</option>
+                <option value="friendly_narrator">Friendly Narrator</option>
+                <option value="soft_gentle">Soft Gentle</option>
+                <option value="deep_funny">Deep Warm Character</option>
+              </select>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingChar(null)} className="studio-btn-secondary py-1.5 px-3">Cancel</button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextChars = characters.map((c) => (c.id === editingChar.id ? editingChar : c));
+                  setProject({ ...project, projectCharacters: nextChars });
+                  setEditingChar(null);
+                  void saveAll(project.scenes, nextChars);
+                }}
+                className="studio-btn-primary py-1.5 px-4"
+              >
+                Save Character
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Honest Pipeline Status Modal */}
+      {showStages && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="studio-card rounded-2xl p-5 max-w-2xl w-full max-h-[82vh] overflow-y-auto space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-white text-sm">Real Backend Pipeline Status</h3>
+              <button type="button" onClick={() => setShowStages(false)}><X className="w-4 h-4 text-slate-400" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              {(project.pipelineStages || []).map((st) => (
+                <div key={st.key} className="rounded-xl border border-[#282f5c] bg-[#0b0f26] p-2.5 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">{st.label}</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
+                        st.status === "completed"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : st.status === "needs_configuration"
+                            ? "bg-amber-500/20 text-amber-200"
+                            : "bg-slate-500/20 text-slate-300"
+                      }`}
+                    >
+                      {st.status === "needs_configuration" ? "Needs API/GPU" : st.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">{st.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-full bg-[#121636]/95 border border-violet-400/50 text-white px-4 py-2 text-xs font-semibold shadow-2xl">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

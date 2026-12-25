@@ -162,7 +162,7 @@ export default function DashboardPage() {
                     key={p.id}
                     className="studio-card rounded-2xl overflow-hidden flex flex-col group hover:border-violet-400/50 hover:-translate-y-1.5 transition-all duration-300"
                   >
-                    <Link href={`/projects/${p.id}`} className="relative aspect-[16/9] bg-[#0a0d24] overflow-hidden block">
+                    <Link href={`/studio/${p.id}`} className="relative aspect-[16/9] bg-[#0a0d24] overflow-hidden block">
                       <img
                         src={thumb}
                         alt={p.title}
@@ -181,7 +181,7 @@ export default function DashboardPage() {
 
                     <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                       <div>
-                        <Link href={`/projects/${p.id}`} className="font-bold text-white group-hover:text-violet-300 transition-colors line-clamp-1">
+                        <Link href={`/studio/${p.id}`} className="font-bold text-white group-hover:text-violet-300 transition-colors line-clamp-1">
                           {p.title}
                         </Link>
                         <p className="text-xs text-slate-400 mt-1 line-clamp-2">
@@ -191,10 +191,10 @@ export default function DashboardPage() {
 
                       <div className="flex items-center justify-between pt-3 border-t border-[#232952]">
                         <Link
-                          href={`/projects/${p.id}`}
+                          href={`/studio/${p.id}`}
                           className="text-xs font-semibold text-violet-300 hover:text-white inline-flex items-center gap-1"
                         >
-                          Open Studio <ArrowRight className="w-3.5 h-3.5" />
+                          Open Animation Studio <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                         <button
                           type="button"

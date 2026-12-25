@@ -18,11 +18,11 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Canva Studio", icon: Sparkles },
-  { href: "/dashboard", label: "My Projects", icon: Film },
-  { href: "/voices", label: "Voice Library", icon: Mic },
-  { href: "/library", label: "Music & SFX", icon: Music2 },
-  { href: "/templates", label: "Video Templates", icon: LayoutGrid },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+  { href: "/", label: "Create Video", icon: Sparkles },
+  { href: "/studio", label: "Animation Studio", icon: Film },
+  { href: "/voices", label: "Voice & Audio", icon: Mic },
+  { href: "/library", label: "Video Editor & SFX", icon: Music2 },
   { href: "/settings", label: "Settings & API", icon: Settings },
 ];
 

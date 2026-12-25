@@ -10,6 +10,21 @@ export const DEMO_BACKDROPS = [
 ];
 
 export const STYLE_SUFFIX: Record<VisualStyle, string> = {
+  auto: "clean illustrated 2D educational cartoon animation, crisp bold outlines, expressive characters, zero watermark",
+  "2d_educational": "simple 2D illustrated educational cartoon, clean bold outlines, expressive eyes and mouths, clear explanatory diagrams, reusable flat background, zero watermark",
+  "2d_explainer": "clean 2D explainer vector animation, modern flat shapes, clear visual callouts and arrows, friendly narrator aesthetic, zero watermark",
+  "2d_storytelling": "expressive 2D character storytelling cartoon, bold linework, warm colorful palettes, clear staging, zero watermark",
+  "2d_funny": "playful 2D slapstick cartoon style, exaggerated facial expressions, snappy poses, bright cheerful backgrounds, zero watermark",
+  "2d_flat": "minimalist 2D flat geometric illustration, cohesive pastel/vibrant palette, crisp vector silhouettes, zero watermark",
+  "3d_kids": "colorful 3D animated children's cartoon, soft global illumination, friendly big-eyed proportions, smooth motion, zero watermark",
+  "3d_animal": "high-end 3D animal adventure cartoon, expressive fur and eyes, lush sunlit environments, cinematic depth, zero watermark",
+  stickman: "clean expressive stickman animation on crisp minimal background, bold strokes, punchy motion cues, zero watermark",
+  whiteboard: "hand-drawn whiteboard explainer sketch style, clean marker lines on bright paper texture, educational callouts, zero watermark",
+  infographic: "polished animated infographic motion graphics, clean cards, animated arrows, data callouts, crisp typography space, zero watermark",
+  diagram: "clear illustrated educational diagram animation, cutaway cross-sections, labeled pathways, animated directional arrows, zero watermark",
+  storybook: "hand-painted 2D animated storybook illustration, warm watercolor textures, expressive line art, gentle lighting, zero watermark",
+  cinematic: "cinematic animated film frame, dramatic volumetric lighting, rich depth of field, movie-grade color grading, zero watermark",
+  custom: "cohesive stylized animation frame following the user's custom style description, crisp composition, zero watermark",
   photorealistic: "ultra-photorealistic 35mm cinema photography, natural volumetric lighting, authentic textures, shallow depth of field, zero text, zero watermark",
   "3d_cartoon": "high-end 3D animated cartoon feature film style, expressive large eyes, soft global illumination, vibrant colors, crisp fur and skin textures, zero text, zero watermark",
   "3d_blocky": "stylized 3D blocky voxel adventure world, bright heroic lighting, glowing magic beams, expressive 2D-style faces on blocky characters, cinematic low-angle camera, zero text, zero watermark",

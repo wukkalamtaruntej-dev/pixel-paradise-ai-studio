@@ -19,21 +19,42 @@ export async function POST(req: Request) {
       id: newId("scn"),
       position: pos,
       title: `Scene ${pos + 1}`,
-      description: "New animated scene description.",
-      background: "Golden-hour turquoise lagoon",
-      cameraDirection: "Slow cinematic push-in",
-      sfxSuggestion: "Gentle ocean breeze",
+      description: "A character explains the next idea clearly.",
+      action: "Character points and explains cheerfully.",
+      background: "Sunny colorful illustrated forest",
+      cameraDirection: "static",
+      sfxSuggestion: "Gentle ambient bed",
       durationSec: 5,
       expression: "friendly",
+      expressions: ["friendly"],
+      gestures: ["explaining"],
+      narration: "Here comes the next step.",
+      subtitleText: "Here comes the next step.",
       characterIds: [],
-      imageUrl: pickDemoBackdrop("lagoon", pos),
+      diagramInstructions: [],
+      approved: false,
+      imageUrl: pickDemoBackdrop("forest", pos),
       musicVolume: 0.25,
       sfxVolume: 0.6,
       sfxStartSec: 0,
       dialogues: [
-        { id: newId("dlg"), speaker: "NARRATOR", text: "A new moment begins.", emotion: "warm" },
+        { id: newId("dlg"), speaker: "NARRATOR", text: "Here comes the next step.", emotion: "warm" },
       ],
     });
+  } else if (parsed.data.action === "duplicate" && parsed.data.sceneId) {
+    const idx = project.scenes.findIndex((s) => s.id === parsed.data.sceneId);
+    if (idx >= 0) {
+      const orig = project.scenes[idx];
+      project.scenes.splice(idx + 1, 0, {
+        ...JSON.parse(JSON.stringify(orig)),
+        id: newId("scn"),
+        title: `${orig.title} (Copy)`,
+        approved: false,
+      });
+    }
+  } else if (parsed.data.action === "approve" && parsed.data.sceneId) {
+    const target = project.scenes.find((s) => s.id === parsed.data.sceneId);
+    if (target) target.approved = !target.approved;
   } else if (parsed.data.action === "delete" && parsed.data.sceneId) {
     project.scenes = project.scenes.filter((s) => s.id !== parsed.data.sceneId);
   } else if (parsed.data.action === "reorder" && parsed.data.sceneId && parsed.data.direction) {
@@ -51,6 +72,9 @@ export async function POST(req: Request) {
     project.scenes = parsed.data.scenes;
   }
 
+  if (parsed.data.projectCharacters) {
+    project.projectCharacters = parsed.data.projectCharacters;
+  }
   project.scenes.forEach((s, i) => { s.position = i; });
   if (parsed.data.script) project.script = parsed.data.script;
   project.updatedAt = new Date().toISOString();

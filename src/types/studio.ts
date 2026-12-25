@@ -1,6 +1,27 @@
-export type LanguageCode = "english" | "telugu" | "english_telugu";
-export type AspectRatio = "16:9" | "9:16";
+export type LanguageCode = "english" | "telugu" | "english_telugu" | "other";
+export type AspectRatio = "16:9" | "9:16" | "1:1";
+export type CreationMode = "script" | "description" | "reference";
+export type AnimationEngine = "auto" | "2d_scripted" | "generative_ai" | "hybrid";
+export type QualityPreset = "standard" | "hd" | "cinema";
+export type ReferenceStrength = "low" | "medium" | "high";
+
 export type VisualStyle =
+  | "auto"
+  | "2d_educational"
+  | "2d_explainer"
+  | "2d_storytelling"
+  | "2d_funny"
+  | "2d_flat"
+  | "3d_kids"
+  | "3d_animal"
+  | "stickman"
+  | "whiteboard"
+  | "infographic"
+  | "diagram"
+  | "storybook"
+  | "cinematic"
+  | "custom"
+  // legacy compatibility styles
   | "photorealistic"
   | "3d_cartoon"
   | "3d_blocky"
@@ -8,7 +29,140 @@ export type VisualStyle =
   | "2d_storybook"
   | "anime_cinematic";
 
-export type CaptionStyle = "word_pop" | "action_hook" | "cinema" | "bold" | "minimal" | "none";
+export type CaptionStyle =
+  | "word_pop"
+  | "word_highlight"
+  | "action_hook"
+  | "bold_outline"
+  | "cinema"
+  | "bold"
+  | "minimal"
+  | "none";
+
+export type DiagramType =
+  | "tree_cross_section"
+  | "roots"
+  | "upward_arrows"
+  | "thought_bubble"
+  | "particles"
+  | "comparison"
+  | "flowchart"
+  | "timeline"
+  | "label"
+  | "callout";
+
+export interface DiagramInstruction {
+  id: string;
+  type: DiagramType;
+  label: string;
+  detail?: string;
+  color?: string;
+  direction?: "up" | "down" | "left" | "right" | "in" | "out";
+}
+
+export type CharacterArchetype =
+  | "human_student"
+  | "human_scientist"
+  | "human_presenter"
+  | "talking_tree"
+  | "animal_lion"
+  | "animal_bird"
+  | "animal_rabbit"
+  | "animal_elephant"
+  | "talking_object"
+  | "narrator";
+
+export interface ProjectCharacter {
+  id: string;
+  name: string;
+  species: string;
+  archetype: CharacterArchetype;
+  description: string;
+  appearance: string;
+  colors: string;
+  clothing: string;
+  personality: string;
+  voiceType: VoiceType;
+  voiceDescription: string;
+  referencePrompt: string;
+  referenceImageUrl?: string;
+  seed?: number;
+  isAnthropomorphic?: boolean;
+  primaryColor?: string;
+  accentColor?: string;
+}
+
+export interface ReferenceFollowOptions {
+  visualStyle: boolean;
+  characterMovement: boolean;
+  facialExpressions: boolean;
+  cameraAngles: boolean;
+  sceneSequence: boolean;
+  timing: boolean;
+  subtitleStyle: boolean;
+  background: boolean;
+  originalDialogue: boolean;
+  replaceCharacters: boolean;
+  createOriginalCharacters: boolean;
+  educationalPresentation: boolean;
+}
+
+export interface ReferenceVideoInfo {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  url: string;
+  sizeBytes: number;
+  durationSec: number;
+  width: number;
+  height: number;
+  fps: number;
+  codec: string;
+  hasAudio: boolean;
+  keyframes: string[];
+  visionAnalysis?: {
+    provider: string;
+    model: string;
+    visualStyle: string;
+    cameraBehavior: string;
+    pacingNotes: string;
+    subtitleStyle: string;
+    summary: string;
+  };
+  visionNote?: string;
+  strength: ReferenceStrength;
+  follow: ReferenceFollowOptions;
+  uploadedAt: string;
+}
+
+export type PipelineStageStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "skipped"
+  | "needs_configuration"
+  | "failed";
+
+export interface PipelineStage {
+  key:
+    | "reading_script"
+    | "detecting_characters"
+    | "detecting_dialogues"
+    | "preparing_scenes"
+    | "visual_assets"
+    | "diagrams"
+    | "animating"
+    | "speech"
+    | "subtitles"
+    | "rendering"
+    | "combining"
+    | "export";
+  label: string;
+  status: PipelineStageStatus;
+  detail?: string;
+  provider?: string;
+  updatedAt: string;
+}
 
 export interface ExportShortsOptions {
   captionStyle?: CaptionStyle;
@@ -71,6 +225,25 @@ export interface Scene {
   durationSec: number;
   expression: string;
   characterIds: string[];
+  // Enhanced Script-to-Animation fields (optional for full backward compatibility)
+  action?: string;
+  expressions?: string[];
+  gestures?: string[];
+  narration?: string;
+  subtitleText?: string;
+  lighting?: string;
+  transition?: "cut" | "fade" | "slide";
+  engine?: "2d_scripted" | "generative_ai" | "hybrid";
+  diagramInstructions?: DiagramInstruction[];
+  imagePrompt?: string;
+  animationPrompt?: string;
+  negativePrompt?: string;
+  speechPrompt?: string;
+  approved?: boolean;
+  fx?: string;
+  grade?: string;
+  showCounter?: boolean;
+  isEndCard?: boolean;
   imageUrl?: string;
   videoUrl?: string;
   lipsyncVideoUrl?: string;
@@ -79,10 +252,6 @@ export interface Scene {
   sfxTrackId?: string;
   sfxVolume: number;
   sfxStartSec: number;
-  fx?: string;
-  grade?: string;
-  showCounter?: boolean;
-  isEndCard?: boolean;
   dialogues: DialogueLine[];
 }
 
@@ -168,8 +337,15 @@ export interface Project {
   language: LanguageCode;
   aspectRatio: AspectRatio;
   visualStyle: VisualStyle;
+  creationMode?: CreationMode;
+  engine?: AnimationEngine;
+  quality?: QualityPreset;
+  captionStyle?: CaptionStyle;
   status: "draft" | "scripted" | "in_production" | "exported";
   characterIds: string[];
+  projectCharacters?: ProjectCharacter[];
+  referenceVideo?: ReferenceVideoInfo | null;
+  pipelineStages?: PipelineStage[];
   script?: ScriptMeta;
   scenes: Scene[];
   voiceSettings: VoiceSetting[];

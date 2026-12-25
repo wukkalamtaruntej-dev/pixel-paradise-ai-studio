@@ -1,5 +1,5 @@
-import { CanvaStudio } from "@/components/CanvaStudio";
+import { CreateHomeStudio } from "@/components/CreateHomeStudio";
 
 export default function HomePage() {
-  return <CanvaStudio />;
+  return <CreateHomeStudio />;
 }
