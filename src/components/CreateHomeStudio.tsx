@@ -5,20 +5,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  ArrowDown,
-  AtSign,
+  ArrowRight,
   CheckCircle2,
-  ChevronDown,
+  Clapperboard,
   Clock,
   Film,
+  Layers,
   Loader2,
   Menu,
+  Mic,
   Play,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
-  Video,
+  Users,
   X,
 } from "lucide-react";
 import type {
@@ -38,11 +39,14 @@ import type {
   VisualStyle,
 } from "@/types/studio";
 
-interface StoryOrb {
+type StarterCategory = "all" | "stories" | "science" | "regional" | "worlds";
+
+interface StoryCard {
   id: string;
   label: string;
+  tag: string;
+  category: Exclude<StarterCategory, "all">;
   image: string;
-  size: "sm" | "md" | "lg";
   mode: CreationMode;
   animMode: AnimationMode;
   direction: ThreeDDirection;
@@ -52,127 +56,13 @@ interface StoryOrb {
   prompt: string;
 }
 
-// 16 original 3D portrait & cinematic world orbs (8 left, 8 right on desktop — exact Cantina constellation!)
-const STORY_ORBS: StoryOrb[] = [
-  // LEFT 8
-  {
-    id: "firefly",
-    label: "Flicker",
-    image: "/orbs/firefly.jpg",
-    size: "lg",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "stylized_3d",
-    lang: "english",
-    aspect: "9:16",
-    creative: "Magical moonlit 3D forest with soft purple & amber bioluminescence",
-    prompt:
-      "Title: The Little Firefly Who Was Afraid of the Dark\n\nScene 1:\nA tiny glowing firefly named Flicker hides behind a mossy leaf in a shimmering twilight forest.\nNarrator: Every night, Flicker wondered why his little light mattered in such a huge sky.\n\nScene 2:\nA lost baby owl peeks out from a hollow trunk as Flicker bravely lights the forest path home.",
-  },
-  {
-    id: "cat",
-    label: "Midnight Cat",
-    image: "/orbs/cat.jpg",
-    size: "sm",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "stylized_3d",
-    lang: "english",
-    aspect: "9:16",
-    creative: "Playful night-time spy caper",
-    prompt:
-      "At midnight, a cheeky ginger cat puts on tiny brass detective goggles and solves the mystery of the missing tuna on a moonlit city rooftop.",
-  },
-  {
-    id: "ocean",
-    label: "Reef Guide",
-    image: "/orbs/ocean.jpg",
-    size: "md",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "realistic_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Bioluminescent underwater adventure with dancing caustics",
-    prompt:
-      "A wise mosaic-shelled sea turtle guides glowing lanternfish through a sunlit coral canyon down into a mysterious twilight trench.",
-  },
-  {
-    id: "robot",
-    label: "Chef Bot",
-    image: "/orbs/robot.jpg",
-    size: "md",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "kids_3d",
-    lang: "english",
-    aspect: "9:16",
-    creative: "Warm cozy 3D kitchen comedy",
-    prompt:
-      "A tiny lavender-silver kitchen robot wearing a tilted chef hat learns to flip pancakes for a sleepy cat until one stack flies straight to the ceiling!",
-  },
-  {
-    id: "lantern",
-    label: "Lantern Market",
-    image: "/orbs/lantern.jpg",
-    size: "md",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "adventure_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Warm glowing floating-lantern night market",
-    prompt:
-      "Two friends race through a glowing riverside lantern market at dusk to return a runaway paper dragon before the midnight festival bell.",
-  },
-  {
-    id: "trees",
-    label: "Banyan Elder",
-    image: "/orbs/trees.jpg",
-    size: "lg",
-    mode: "script",
-    animMode: "2d",
-    direction: "auto",
-    lang: "english",
-    aspect: "9:16",
-    prompt:
-      "Title: The Secret Life of Trees\n\nScene 1:\nA large cartoon tree with expressive eyes stands in a sunny forest.\nNarrator: Have you ever wondered how trees transport water and nutrients?\n\nScene 2:\nShow an animated cross-section cutaway of the roots underground and trunk with coloured arrows moving upward.\nNarrator: Inside every tree are tiny pathways called xylem that carry water up from the roots!",
-  },
-  {
-    id: "cabin",
-    label: "Whisper Cabin",
-    image: "/orbs/cabin.jpg",
-    size: "sm",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "stylized_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Cozy misty mountain twilight cabin",
-    prompt:
-      "Deep in the misty pine hills, a timber cabin lights up with glowing violet fireflies telling bedtime stories through its frosted windows.",
-  },
-  {
-    id: "dino",
-    label: "Fern Dino",
-    image: "/orbs/dino.jpg",
-    size: "lg",
-    mode: "description",
-    animMode: "3d_cinematic",
-    direction: "adventure_3d",
-    lang: "english",
-    aspect: "16:9",
-    creative: "Semi-realistic prehistoric adventure through misty fern valleys",
-    prompt:
-      "Title: Dawn of the Fern Valley\n\nScene 1:\nA cute young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.",
-  },
-
-  // RIGHT 8
+const STORY_LIBRARY: StoryCard[] = [
   {
     id: "europa",
-    label: "Europa Explorer",
+    label: "Europa Horizon",
+    tag: "Sci-Fi 3D",
+    category: "science",
     image: "/orbs/europa.jpg",
-    size: "lg",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "realistic_3d",
@@ -183,24 +73,26 @@ const STORY_ORBS: StoryOrb[] = [
       "Title: First Footsteps on Europa\n\nScene 1:\nWide establishing shot of an icy moon curving beneath a glowing sunlit planet in deep space.\nNarrator: Beneath miles of frozen crust lies one of the solar system's deepest hidden oceans.\n\nScene 2:\nAn astronaut lowers a compact glowing probe drone toward a sunlit canyon fissure.",
   },
   {
-    id: "shrine",
-    label: "Sakura Shrine",
-    image: "/orbs/shrine.jpg",
-    size: "sm",
+    id: "firefly",
+    label: "Flicker's Light",
+    tag: "Stylized 3D",
+    category: "stories",
+    image: "/orbs/firefly.jpg",
     mode: "description",
     animMode: "3d_cinematic",
-    direction: "fantasy_3d",
+    direction: "stylized_3d",
     lang: "english",
     aspect: "9:16",
-    creative: "Dreamy floating cherry blossoms at twilight",
+    creative: "Magical moonlit 3D forest with soft purple & amber bioluminescence",
     prompt:
-      "Under glowing cherry blossom arches at dusk, a tiny fox spirit discovers a chime that stops falling petals in mid-air.",
+      "Title: The Little Firefly Who Was Afraid of the Dark\n\nScene 1:\nA tiny glowing firefly named Flicker hides behind a mossy leaf in a shimmering twilight forest.\nNarrator: Every night, Flicker wondered why his little light mattered in such a huge sky.\n\nScene 2:\nA lost baby owl peeks out from a hollow trunk as Flicker bravely lights the forest path home.",
   },
   {
     id: "dragon",
-    label: "Crystal Dragon",
+    label: "Midnight Bakery",
+    tag: "Fantasy 3D",
+    category: "stories",
     image: "/orbs/dragon.jpg",
-    size: "lg",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "fantasy_3d",
@@ -211,10 +103,40 @@ const STORY_ORBS: StoryOrb[] = [
       "A tiny iridescent crystal dragon hovers above a neon rooftop bakery in the rain and accidentally toasts croissants with purple sparkles.",
   },
   {
+    id: "trees",
+    label: "Secret Life of Trees",
+    tag: "2D Explainer",
+    category: "science",
+    image: "/orbs/trees.jpg",
+    mode: "script",
+    animMode: "2d",
+    direction: "auto",
+    lang: "english",
+    aspect: "9:16",
+    prompt:
+      "Title: The Secret Life of Trees\n\nScene 1:\nA large cartoon tree with expressive eyes stands in a sunny forest.\nNarrator: Have you ever wondered how trees transport water and nutrients?\n\nScene 2:\nShow an animated cross-section cutaway of the roots underground and trunk with coloured arrows moving upward.\nNarrator: Inside every tree are tiny pathways called xylem that carry water up from the roots!",
+  },
+  {
+    id: "dino",
+    label: "Fern Valley Dino",
+    tag: "Adventure 3D",
+    category: "stories",
+    image: "/orbs/dino.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Semi-realistic prehistoric adventure through misty fern valleys",
+    prompt:
+      "Title: Dawn of the Fern Valley\n\nScene 1:\nA cute young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.",
+  },
+  {
     id: "telugu",
     label: "Diya Spirit",
+    tag: "Telugu Story",
+    category: "regional",
     image: "/orbs/telugu.jpg",
-    size: "md",
     mode: "script",
     animMode: "3d_cinematic",
     direction: "auto",
@@ -225,9 +147,10 @@ const STORY_ORBS: StoryOrb[] = [
   },
   {
     id: "ancient",
-    label: "Chronicler",
+    label: "Temple Chronicler",
+    tag: "History 3D",
+    category: "regional",
     image: "/orbs/ancient.jpg",
-    size: "md",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "adventure_3d",
@@ -238,10 +161,26 @@ const STORY_ORBS: StoryOrb[] = [
       "A young Indian chronicler holds a brass oil lamp inside an ancient sandstone temple library, revealing a hidden carved star map on the ceiling.",
   },
   {
+    id: "robot",
+    label: "Chef Bot",
+    tag: "Comedy 3D",
+    category: "regional",
+    image: "/orbs/robot.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "kids_3d",
+    lang: "english",
+    aspect: "9:16",
+    creative: "Warm cozy 3D kitchen comedy",
+    prompt:
+      "A tiny lavender-silver kitchen robot wearing a tilted chef hat learns to flip pancakes for a sleepy cat until one stack flies straight to the ceiling!",
+  },
+  {
     id: "body",
     label: "Inside Blood",
+    tag: "Scientific 3D",
+    category: "science",
     image: "/orbs/body.jpg",
-    size: "md",
     mode: "description",
     animMode: "realistic_explainer",
     direction: "scientific_3d",
@@ -252,10 +191,71 @@ const STORY_ORBS: StoryOrb[] = [
       "Title: How Oxygen Travels in Blood\n\nScene 1:\nInside a translucent glowing artery, red blood cells glide smoothly through pulsing plasma currents.\nNarrator: With every heartbeat, billions of red blood cells deliver fresh oxygen to your body.",
   },
   {
+    id: "ocean",
+    label: "Reef Guide",
+    tag: "Ocean 3D",
+    category: "science",
+    image: "/orbs/ocean.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "realistic_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Bioluminescent underwater adventure with dancing caustics",
+    prompt:
+      "A wise mosaic-shelled sea turtle guides glowing lanternfish through a sunlit coral canyon down into a mysterious twilight trench.",
+  },
+  {
+    id: "cat",
+    label: "Midnight Detective",
+    tag: "Mystery 3D",
+    category: "stories",
+    image: "/orbs/cat.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "stylized_3d",
+    lang: "english",
+    aspect: "9:16",
+    creative: "Playful night-time spy caper",
+    prompt:
+      "At midnight, a cheeky ginger cat puts on tiny brass detective goggles and solves the mystery of the missing tuna on a moonlit city rooftop.",
+  },
+  {
+    id: "lantern",
+    label: "Lantern Market",
+    tag: "World",
+    category: "worlds",
+    image: "/orbs/lantern.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "adventure_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Warm glowing floating-lantern night market",
+    prompt:
+      "Two friends race through a glowing riverside lantern market at dusk to return a runaway paper dragon before the midnight festival bell.",
+  },
+  {
+    id: "shrine",
+    label: "Sakura Shrine",
+    tag: "World",
+    category: "worlds",
+    image: "/orbs/shrine.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "fantasy_3d",
+    lang: "english",
+    aspect: "9:16",
+    creative: "Dreamy floating cherry blossoms at twilight",
+    prompt:
+      "Under glowing cherry blossom arches at dusk, a tiny fox spirit discovers a chime that stops falling petals in mid-air.",
+  },
+  {
     id: "lighthouse",
     label: "Tide Beacon",
+    tag: "World",
+    category: "worlds",
     image: "/orbs/lighthouse.jpg",
-    size: "sm",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "stylized_3d",
@@ -268,8 +268,9 @@ const STORY_ORBS: StoryOrb[] = [
   {
     id: "cascade",
     label: "Jade Cascade",
+    tag: "World",
+    category: "worlds",
     image: "/orbs/cascade.jpg",
-    size: "md",
     mode: "description",
     animMode: "3d_cinematic",
     direction: "adventure_3d",
@@ -279,17 +280,64 @@ const STORY_ORBS: StoryOrb[] = [
     prompt:
       "At the heart of a glowing waterfall canyon, water droplets rise upward into floating sky islands illuminated by golden shafts of light.",
   },
+  {
+    id: "cabin",
+    label: "Whisper Cabin",
+    tag: "World",
+    category: "worlds",
+    image: "/orbs/cabin.jpg",
+    mode: "description",
+    animMode: "3d_cinematic",
+    direction: "stylized_3d",
+    lang: "english",
+    aspect: "16:9",
+    creative: "Cozy misty mountain twilight cabin",
+    prompt:
+      "Deep in the misty pine hills, a timber cabin lights up with glowing violet fireflies telling bedtime stories through its frosted windows.",
+  },
 ];
 
-const ROTATING_PHRASES = [
-  { text: "a tiny brave firefly", orbId: "firefly" },
-  { text: "first footsteps on Europa", orbId: "europa" },
-  { text: "a dragon in the rain", orbId: "dragon" },
-  { text: "a robot learning to cook", orbId: "robot" },
-  { text: "your cat's secret life", orbId: "cat" },
-  { text: "dinosaurs at dawn", orbId: "dino" },
-  { text: "how trees drink water", orbId: "trees" },
-  { text: "oxygen inside your blood", orbId: "body" },
+const FEATURED_REELS = [
+  {
+    id: "reel-europa",
+    title: "Europa Horizon",
+    meta: "SCI-FI • 16:9",
+    duration: "0:58",
+    scenes: "4 SCENES",
+    subtitle: "Beneath miles of frozen crust lies a hidden ocean.",
+    poster: "/shows/europa.jpg",
+    storyId: "europa",
+  },
+  {
+    id: "reel-firefly",
+    title: "Flicker's Light",
+    meta: "STYLIZED 3D • 9:16",
+    duration: "0:45",
+    scenes: "3 SCENES",
+    subtitle: "One tiny light guides a lost owl through the night.",
+    poster: "/shows/firefly.jpg",
+    storyId: "firefly",
+  },
+  {
+    id: "reel-dragon",
+    title: "Midnight Bakery",
+    meta: "FANTASY 3D • 9:16",
+    duration: "0:52",
+    scenes: "3 SCENES",
+    subtitle: "Purple sparks, neon rain, and warm croissants.",
+    poster: "/shows/dragon.jpg",
+    storyId: "dragon",
+  },
+  {
+    id: "reel-trees",
+    title: "Secret Life of Trees",
+    meta: "2D EXPLAINER • 9:16",
+    duration: "0:42",
+    scenes: "3 SCENES",
+    subtitle: "An illustrated cutaway showing how roots lift water.",
+    poster: "/shows/trees.jpg",
+    storyId: "trees",
+  },
 ];
 
 const THREE_D_OPTIONS: Array<{ value: ThreeDDirection; label: string }> = [
@@ -318,103 +366,27 @@ const FOLLOW_LABELS: Array<[keyof ReferenceFollowOptions, string]> = [
   ["educationalPresentation", "Educational diagrams"],
 ];
 
-const FEATURED_SHOWS = [
-  {
-    id: "featured-europa",
-    title: "Europa Horizon",
-    creator: "pixel studio",
-    badge: "E1",
-    subtitle: "Beneath the Frozen Crust",
-    duration: "0:58",
-    accent: "rgba(56, 189, 248, 0.34)",
-    accent2: "rgba(124, 58, 237, 0.25)",
-    poster: "/shows/europa.jpg",
-    orbId: "europa",
-  },
-  {
-    id: "featured-firefly",
-    title: "Flicker's Light",
-    creator: "pixel studio",
-    badge: "E1",
-    subtitle: "Afraid of the Dark",
-    duration: "0:45",
-    accent: "rgba(168, 85, 247, 0.38)",
-    accent2: "rgba(245, 158, 11, 0.22)",
-    poster: "/shows/firefly.jpg",
-    orbId: "firefly",
-  },
-  {
-    id: "featured-dragon",
-    title: "Midnight Bakery",
-    creator: "pixel studio",
-    badge: "E1",
-    subtitle: "Purple Sparks in the Rain",
-    duration: "0:52",
-    accent: "rgba(236, 72, 153, 0.36)",
-    accent2: "rgba(6, 182, 212, 0.24)",
-    poster: "/shows/dragon.jpg",
-    orbId: "dragon",
-  },
-  {
-    id: "featured-trees",
-    title: "Secret Life of Trees",
-    creator: "pixel studio",
-    badge: "E1",
-    subtitle: "How Roots Lift Water",
-    duration: "0:42",
-    accent: "rgba(16, 185, 129, 0.3)",
-    accent2: "rgba(124, 58, 237, 0.26)",
-    poster: "/shows/trees.jpg",
-    orbId: "trees",
-  },
-];
-
-// Asymmetric 8-left + 8-right positions mirroring Cantina's constellation layout
-const LEFT_ORB_POS = [
-  "top-[11%] left-[14%]",
-  "top-[20%] left-[4.5%]",
-  "top-[28%] left-[10%]",
-  "top-[46%] left-[5.5%]",
-  "top-[56%] left-[12.5%]",
-  "top-[64%] left-[4%]",
-  "top-[74%] left-[11%]",
-  "top-[78%] left-[2.5%]",
-];
-const RIGHT_ORB_POS = [
-  "top-[15%] right-[13%]",
-  "top-[12%] right-[3.5%]",
-  "top-[31%] right-[9.5%]",
-  "top-[38%] right-[3.5%]",
-  "top-[54%] right-[4%]",
-  "top-[61%] right-[11.5%]",
-  "top-[73%] right-[12%]",
-  "top-[77%] right-[3.5%]",
-];
-
-const ORB_SIZES: Record<StoryOrb["size"], string> = {
-  sm: "w-11 h-11 xl:w-12 xl:h-12",
-  md: "w-14 h-14 xl:w-[60px] xl:h-[60px]",
-  lg: "w-[62px] h-[62px] xl:w-[72px] xl:h-[72px]",
-};
-
-function cleanShortTitle(raw: string, maxLen = 34): string {
+function cleanShortTitle(raw: string, maxLen = 30): string {
   const cleaned = raw.replace(/^#+\s*/, "").replace(/^Scene\s+\d+\s*[—-]\s*/i, "").trim();
   if (cleaned.length <= maxLen) return cleaned;
   const cut = cleaned.slice(0, maxLen);
   const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace > 14 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+  return `${(lastSpace > 12 ? cut.slice(0, lastSpace) : cut).trim()}…`;
 }
 
 export function CreateHomeStudio() {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const showsRef = useRef<HTMLElement>(null);
 
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [phraseIdx, setPhraseIdx] = useState(0);
   const [styleOpen, setStyleOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
   const [showRefBox, setShowRefBox] = useState(false);
+
+  const [activeReelIdx, setActiveReelIdx] = useState(0);
+  const [category, setCategory] = useState<StarterCategory>("all");
+  const [roomTab, setRoomTab] = useState<"featured" | "yours">("featured");
+  const [selectedStoryId, setSelectedStoryId] = useState<string | null>(null);
 
   const [mode, setMode] = useState<CreationMode>("description");
   const [animationMode, setAnimationMode] = useState<AnimationMode>("3d_cinematic");
@@ -424,13 +396,12 @@ export function CreateHomeStudio() {
   const [sourceCharacterProjectId, setSourceCharacterProjectId] = useState("");
   const [existingProjects, setExistingProjects] = useState<Project[]>([]);
   const [recentProjects, setRecentProjects] = useState<Project[]>([]);
-  const [activeShowIdx, setActiveShowIdx] = useState(0);
 
   const [input, setInput] = useState("");
   const [visualStyle, setVisualStyle] = useState<VisualStyle>("auto");
   const [language, setLanguage] = useState<LanguageCode>("english");
   const [targetDurationSec, setTargetDurationSec] = useState<number>(0);
-  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
   const [quality] = useState<QualityPreset>("hd");
   const [subtitleStyle, setSubtitleStyle] = useState<CaptionStyle>("bold_outline");
   const [engine, setEngine] = useState<AnimationEngine>("generative_ai");
@@ -460,18 +431,11 @@ export function CreateHomeStudio() {
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
-      setPhraseIdx((i) => (i + 1) % ROTATING_PHRASES.length);
-    }, 3200);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
     fetch("/api/projects")
       .then((r) => r.json())
       .then((d) => {
         const list = (d.projects || []) as Project[];
-        setRecentProjects(list.slice(0, 6));
+        setRecentProjects(list.slice(0, 8));
         const withChars = list.filter((p) => (p.projectCharacters || []).some((c) => c.archetype !== "narrator"));
         setExistingProjects(withChars);
         if (withChars[0]) setSourceCharacterProjectId((prev) => prev || withChars[0].id);
@@ -479,18 +443,22 @@ export function CreateHomeStudio() {
       .catch(() => {});
   }, []);
 
-  const applyOrb = (orb: StoryOrb) => {
-    setInput(orb.prompt);
-    setMode(orb.mode);
-    setAnimationMode(orb.animMode);
-    setThreeDDirection(orb.direction);
-    setCreativeDirection(orb.creative || "");
-    setLanguage(orb.lang);
-    setAspectRatio(orb.aspect);
-    setEngine(orb.animMode === "2d" ? "2d_scripted" : "generative_ai");
-    setVisualStyle(orb.animMode === "2d" ? "2d_educational" : "auto");
+  const applyStory = (card: StoryCard, scrollTop = false) => {
+    setSelectedStoryId(card.id);
+    setInput(card.prompt);
+    setMode(card.mode);
+    setAnimationMode(card.animMode);
+    setThreeDDirection(card.direction);
+    setCreativeDirection(card.creative || "");
+    setLanguage(card.lang);
+    setAspectRatio(card.aspect);
+    setEngine(card.animMode === "2d" ? "2d_scripted" : "generative_ai");
+    setVisualStyle(card.animMode === "2d" ? "2d_educational" : "auto");
     setError("");
     setCastOpen(false);
+    const reelPos = FEATURED_REELS.findIndex((r) => r.storyId === card.id);
+    if (reelPos >= 0) setActiveReelIdx(reelPos);
+    if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
     textareaRef.current?.focus();
   };
 
@@ -530,7 +498,7 @@ export function CreateHomeStudio() {
   const handleGenerate = async () => {
     setError("");
     if (input.trim().length < 5) {
-      setError("Describe your story or tap a floating character orb first.");
+      setError("Write a story idea or click any poster card on the right to start.");
       textareaRef.current?.focus();
       return;
     }
@@ -565,7 +533,7 @@ export function CreateHomeStudio() {
       setCreatedProjectId(data.project.id);
       window.setTimeout(() => {
         router.push(`/studio/${data.project.id}`);
-      }, 750);
+      }, 700);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -574,7 +542,7 @@ export function CreateHomeStudio() {
   };
 
   const cycleAspect = () => {
-    setAspectRatio((a) => (a === "9:16" ? "16:9" : a === "16:9" ? "1:1" : "9:16"));
+    setAspectRatio((a) => (a === "16:9" ? "9:16" : a === "9:16" ? "1:1" : "16:9"));
   };
 
   const cycleDuration = () => {
@@ -583,82 +551,52 @@ export function CreateHomeStudio() {
     setTargetDurationSec(opts[(idx + 1) % opts.length]);
   };
 
-  const modeLabel =
-    animationMode === "2d"
-      ? "2D Cartoon"
-      : animationMode === "realistic_explainer"
-        ? "Realistic"
-        : threeDDirection === "auto"
-          ? "Auto"
-          : THREE_D_OPTIONS.find((o) => o.value === threeDDirection)?.label || "3D";
+  const filteredCards =
+    category === "all" ? STORY_LIBRARY : STORY_LIBRARY.filter((c) => c.category === category);
 
-  // Featured high-art 9:16 shows first (exact Cantina wow factor!), followed by user's real saved projects
-  const showItems = [
-    ...FEATURED_SHOWS.map((f) => ({
-      ...f,
-      href: null as string | null,
-    })),
-    ...recentProjects.map((p, idx) => {
-      const thumb = p.scenes?.find((s) => s.imageUrl)?.imageUrl;
-      const fallbackPosters = ["/shows/firefly.jpg", "/shows/europa.jpg", "/shows/dragon.jpg", "/shows/trees.jpg"];
-      const totalDur = Math.max(5, Math.round((p.scenes || []).reduce((acc, s) => acc + (s.durationSec || 5), 0)));
-      const mm = Math.floor(totalDur / 60);
-      const ss = String(totalDur % 60).padStart(2, "0");
-      return {
-        id: p.id,
-        title: cleanShortTitle(p.title, 28),
-        creator: p.language === "telugu" ? "Telugu" : p.animationMode === "2d" ? "2D Rigged" : "Your Studio",
-        badge: `${p.scenes?.length || 1}S`,
-        subtitle: cleanShortTitle(p.scenes?.[0]?.title || "Open in Studio", 32),
-        duration: `${mm}:${ss}`,
-        accent: idx % 2 === 0 ? "rgba(124, 58, 237, 0.36)" : "rgba(236, 72, 153, 0.32)",
-        accent2: "rgba(6, 182, 212, 0.24)",
-        poster: thumb || fallbackPosters[idx % fallbackPosters.length],
-        href: `/studio/${p.id}`,
-        orbId: null as string | null,
-      };
-    }),
-  ];
+  const activeReel = FEATURED_REELS[activeReelIdx];
+  const prevReel = FEATURED_REELS[(activeReelIdx + FEATURED_REELS.length - 1) % FEATURED_REELS.length];
+  const nextReel = FEATURED_REELS[(activeReelIdx + 1) % FEATURED_REELS.length];
 
-  const activeShow = showItems[activeShowIdx % showItems.length];
-  const nextShow = showItems[(activeShowIdx + 1) % showItems.length];
-
-  const activePhrase = ROTATING_PHRASES[phraseIdx];
-  const leftOrbs = STORY_ORBS.slice(0, 8);
-  const rightOrbs = STORY_ORBS.slice(8, 16);
+  const fallbackPosters = ["/shows/europa.jpg", "/shows/firefly.jpg", "/shows/dragon.jpg", "/shows/trees.jpg"];
 
   return (
-    <div className="min-h-screen cantina-canvas text-white relative overflow-x-clip">
-      {/* Minimal Top Navigation Bar (Cantina layout, Pixel Paradise purple/fuchsia/cyan theme) */}
-      <header className="sticky top-0 z-40 h-16 px-4 sm:px-8 flex items-center justify-between bg-[#060714]/75 backdrop-blur-xl border-b border-violet-300/[0.08]">
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="text-lg sm:text-xl font-black tracking-tight bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent hover:brightness-110 transition"
-        >
-          pixel paradise
-        </button>
+    <div className="min-h-screen pp-stage-canvas text-white relative overflow-x-clip">
+      {/* Studio Top Bar — Floating Glass Architecture */}
+      <header className="sticky top-0 z-40 h-16 px-4 sm:px-8 flex items-center justify-between bg-[#060816]/80 backdrop-blur-xl border-b border-white/[0.07]">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <span
+            className="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3"
+            style={{ background: "linear-gradient(135deg,#6d28d9,#c026d3,#06b6d4)" }}
+          >
+            <Clapperboard className="w-4 h-4 text-white" />
+          </span>
+          <span className="flex flex-col leading-none">
+            <span className="text-sm font-black tracking-[0.14em] text-white">PIXEL PARADISE</span>
+            <span className="text-[10px] font-medium text-violet-300/80 tracking-[0.08em] mt-0.5">AI ANIMATION STUDIO</span>
+          </span>
+        </Link>
 
-        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
-          <Link href="/" className="text-white">Home</Link>
-          <Link href="/studio" className="hover:text-white transition">Studio</Link>
-          <Link href="/voices" className="hover:text-white transition">Voices</Link>
-          <Link href="/library" className="hover:text-white transition">Editor</Link>
-          <Link href="/settings" className="hover:text-white transition">Settings</Link>
+        <nav className="hidden md:flex items-center gap-1 rounded-xl border border-white/10 bg-[#0d1129]/75 p-1 text-xs font-semibold text-slate-300">
+          <Link href="/" className="px-3.5 py-1.5 rounded-lg bg-white/10 text-white">Create</Link>
+          <Link href="/studio" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Studio</Link>
+          <Link href="/voices" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Voices</Link>
+          <Link href="/library" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Editor</Link>
+          <Link href="/settings" className="px-3.5 py-1.5 rounded-lg hover:text-white hover:bg-white/5 transition">Settings</Link>
         </nav>
 
-        <div className="hidden md:flex items-center gap-2.5">
+        <div className="hidden md:flex items-center gap-2">
           <Link
             href="/login"
-            className="px-4 py-2 rounded-full text-sm font-semibold border border-violet-300/20 bg-white/[0.05] hover:bg-violet-500/20 text-white transition"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-200 border border-white/12 hover:bg-white/10 transition"
           >
             Sign In
           </Link>
           <Link
             href="/dashboard"
-            className="px-4 py-2 rounded-full text-sm font-bold bg-white text-[#0b0d1e] hover:bg-fuchsia-200 transition"
+            className="px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-[#080a1c] hover:bg-cyan-200 transition"
           >
-            Get Started
+            My Projects
           </Link>
         </div>
 
@@ -666,18 +604,17 @@ export function CreateHomeStudio() {
           type="button"
           aria-label="Open menu"
           onClick={() => setMobileMenu((v) => !v)}
-          className="md:hidden w-10 h-10 rounded-full border border-violet-300/25 bg-white/[0.06] flex items-center justify-center text-white"
+          className="md:hidden w-9 h-9 rounded-lg border border-white/15 bg-white/[0.05] flex items-center justify-center text-white"
         >
-          {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {mobileMenu ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
       </header>
 
-      {/* Mobile Dropdown Menu */}
       {mobileMenu && (
-        <div className="md:hidden fixed inset-x-3 top-[72px] z-50 rounded-2xl border border-violet-400/25 bg-[#0b0d1e]/95 backdrop-blur-xl p-4 space-y-2 shadow-2xl">
+        <div className="md:hidden fixed inset-x-3 top-[70px] z-50 rounded-xl border border-violet-400/25 bg-[#0b0f26]/95 backdrop-blur-xl p-3 space-y-1 shadow-2xl">
           {[
-            { href: "/", label: "Home" },
-            { href: "/dashboard", label: "My Shows & Projects" },
+            { href: "/", label: "Create Film" },
+            { href: "/dashboard", label: "My Projects" },
             { href: "/studio", label: "Animation Studio" },
             { href: "/voices", label: "Voices (EN + Telugu)" },
             { href: "/library", label: "Editor & SFX" },
@@ -688,7 +625,7 @@ export function CreateHomeStudio() {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenu(false)}
-              className="block px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:bg-violet-500/20"
+              className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-200 hover:bg-violet-500/20"
             >
               {item.label}
             </Link>
@@ -696,232 +633,48 @@ export function CreateHomeStudio() {
         </div>
       )}
 
-      {/* Full-Viewport Hero Playground */}
-      <section className="relative min-h-[calc(100vh-64px)] flex flex-col items-center justify-center px-4 py-10 sm:py-12">
-        {/* Desktop 16-Orb Floating 3D Character Constellation (8 Left + 8 Right) */}
-        <div className="hidden lg:block pointer-events-none absolute inset-0 max-w-[1440px] mx-auto">
-          {leftOrbs.map((orb, i) => (
-            <button
-              key={orb.id}
-              type="button"
-              onClick={() => applyOrb(orb)}
-              title={`Try "${orb.label}"`}
-              style={{ animationDelay: `${i * 0.65}s` }}
-              className={`pointer-events-auto cantina-orb-float absolute ${LEFT_ORB_POS[i]} group`}
-            >
-              <div
-                className={`${ORB_SIZES[orb.size]} rounded-full overflow-hidden ring-2 ring-violet-300/30 group-hover:ring-fuchsia-400 shadow-[0_12px_34px_rgba(3,4,14,0.85)] transition-transform duration-200 group-hover:scale-110`}
-              >
-                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
+      {/* =====================================================================
+          ASYMMETRIC "DIRECTOR'S STAGE" HERO (Left Slate Deck + Right 3D Fan)
+         ===================================================================== */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-16 space-y-16">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* LEFT: Headline + Film-Slate Composer Deck */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md border border-cyan-400/25 bg-cyan-950/35 text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-cyan-300 animate-pulse" />
+                Scene Slate • Free ₹0 Pipeline
               </div>
-              <span className="mt-1 block text-[10px] font-semibold text-violet-200/90 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap drop-shadow">
-                {orb.label}
-              </span>
-            </button>
-          ))}
-          {rightOrbs.map((orb, i) => (
-            <button
-              key={orb.id}
-              type="button"
-              onClick={() => applyOrb(orb)}
-              title={`Try "${orb.label}"`}
-              style={{ animationDelay: `${i * 0.72 + 0.35}s` }}
-              className={`pointer-events-auto cantina-orb-float absolute ${RIGHT_ORB_POS[i]} group`}
-            >
-              <div
-                className={`${ORB_SIZES[orb.size]} rounded-full overflow-hidden ring-2 ring-violet-300/30 group-hover:ring-cyan-300 shadow-[0_12px_34px_rgba(3,4,14,0.85)] transition-transform duration-200 group-hover:scale-110`}
-              >
-                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
-              </div>
-              <span className="mt-1 block text-[10px] font-semibold text-cyan-200/90 opacity-0 group-hover:opacity-100 transition text-center whitespace-nowrap drop-shadow">
-                {orb.label}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Mobile Corner 3D Orbs (2 above headline, just like Cantina mobile!) */}
-        <div className="flex lg:hidden items-center justify-between w-full max-w-[360px] mb-3 px-2">
-          {[STORY_ORBS[0], STORY_ORBS[8]].map((orb) => (
-            <button key={orb.id} type="button" onClick={() => applyOrb(orb)} title={orb.label}>
-              <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-violet-300/35 shadow-xl">
-                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Center Hero Headline + Single Glowing Composer */}
-        <div className="relative z-10 w-full max-w-[680px] flex flex-col items-center gap-6">
-          <div className="text-center space-y-1 px-2">
-            <h1 className="text-[28px] sm:text-5xl md:text-[54px] font-bold tracking-tight leading-[1.08] text-white">
-              Imagine a story about
-            </h1>
-            <button
-              type="button"
-              onClick={() => {
-                const match = STORY_ORBS.find((o) => o.id === activePhrase.orbId);
-                if (match) applyOrb(match);
-              }}
-              className="text-[26px] sm:text-5xl md:text-[54px] font-light italic tracking-tight leading-[1.14] bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent hover:brightness-125 transition cursor-pointer"
-              title="Tap to load this story idea"
-            >
-              {activePhrase.text}
-            </button>
-          </div>
-
-          {/* Above-Composer Quick Pills */}
-          <div className="w-full space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <button
-                type="button"
-                onClick={() => setStyleOpen((v) => !v)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#11142c]/90 border border-violet-300/20 text-xs font-semibold text-white hover:bg-violet-500/25 transition"
-              >
-                <img src="/orbs/firefly.jpg" alt="" className="w-4 h-4 rounded-full object-cover" />
-                {modeLabel}
-                <ChevronDown className="w-3.5 h-3.5 text-violet-300" />
-              </button>
-
-              <button
-                type="button"
-                onClick={cycleDuration}
-                title="Click to cycle duration"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#11142c]/90 border border-violet-300/20 text-xs font-semibold text-white hover:bg-violet-500/25 transition"
-              >
-                <Clock className="w-3.5 h-3.5 text-cyan-300" />
-                {targetDurationSec === 0 ? "45s" : `${targetDurationSec}s`}
-                <ChevronDown className="w-3.5 h-3.5 text-violet-300" />
-              </button>
+              <h1 className="text-3xl sm:text-5xl xl:text-[54px] font-black tracking-tight leading-[1.06] text-white">
+                Turn one script into a{" "}
+                <span className="bg-gradient-to-r from-violet-300 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">
+                  living animated world.
+                </span>
+              </h1>
+              <p className="text-sm sm:text-base text-slate-300/90 max-w-xl leading-relaxed">
+                Paste a scene or describe an idea. Pixel Paradise designs fresh characters, directs every shot, adds English or Telugu voices, and exports real MP4 videos.
+              </p>
             </div>
 
-            {/* Single Glowing Composer Box */}
-            <div className="cantina-composer rounded-[24px] p-3.5 sm:p-4 space-y-3 relative">
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                rows={4}
-                placeholder="Imagine anything. Tap a character to add them."
-                className="w-full bg-transparent text-white placeholder:text-slate-400/80 text-sm sm:text-base leading-relaxed resize-none focus:outline-none px-1 pt-0.5"
-              />
-
-              {/* Inline Reference Video Preview Chip */}
-              {refVideo && (
-                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.06] border border-cyan-400/30 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Film className="w-4 h-4 text-cyan-300 shrink-0" />
-                    <span className="truncate text-slate-200">
-                      Reference: {refVideo.width}×{refVideo.height} • {refVideo.durationSec}s
-                    </span>
-                  </div>
-                  <button type="button" onClick={() => void handleDeleteRef()} className="text-rose-300 hover:underline inline-flex items-center gap-1 shrink-0">
-                    <Trash2 className="w-3.5 h-3.5" /> Remove
-                  </button>
-                </div>
-              )}
-
-              {/* Bottom Composer Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCastOpen((v) => !v);
-                      setStyleOpen(false);
-                    }}
-                    title="Pick a character or story starter"
-                    className={`w-9 h-9 rounded-full border flex items-center justify-center transition ${
-                      castOpen
-                        ? "bg-violet-500/30 border-fuchsia-400 text-white"
-                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
-                    }`}
-                  >
-                    <AtSign className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStyleOpen((v) => !v);
-                      setCastOpen(false);
-                    }}
-                    className={`px-3 h-9 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-                      styleOpen
-                        ? "bg-violet-500/30 border-fuchsia-400 text-white"
-                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
-                    }`}
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" /> Style
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={cycleAspect}
-                    title="Cycle aspect ratio"
-                    className="px-3 h-9 rounded-full border border-violet-300/20 bg-white/[0.06] hover:bg-violet-500/20 text-xs font-semibold text-slate-200 transition"
-                  >
-                    {aspectRatio}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowRefBox((v) => !v)}
-                    className={`px-3 h-9 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-                      showRefBox || refVideo
-                        ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
-                        : "bg-white/[0.06] border-violet-300/20 text-slate-200 hover:bg-violet-500/20"
-                    }`}
-                  >
-                    <Upload className="w-3.5 h-3.5" /> Ref
-                  </button>
+            {/* Film-Slate Composer Deck */}
+            <div className="pp-slate-card rounded-2xl overflow-hidden">
+              {/* Top Film Perforation & Timecode Slate Bar */}
+              <div className="h-1.5 pp-perforations opacity-50" />
+              <div className="px-4 py-2.5 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 bg-black/25">
+                <div className="flex items-center gap-2 text-[11px] font-mono text-slate-400">
+                  <span className="text-fuchsia-400 font-bold">● REC</span>
+                  <span>00:00:{String(targetDurationSec || 45).padStart(2, "0")}:00</span>
+                  <span className="hidden sm:inline text-slate-600">•</span>
+                  <span className="hidden sm:inline text-cyan-300/90">{aspectRatio}</span>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => void handleGenerate()}
-                  className="cantina-cta px-5 h-10 rounded-full text-sm font-bold text-white inline-flex items-center gap-2 disabled:opacity-60"
-                >
-                  {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Video className="w-4 h-4" />}
-                  <span>{creating ? "Creating..." : "Create Video"}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Character / Story Portrait Picker */}
-            {castOpen && (
-              <div className="rounded-2xl border border-violet-400/30 bg-[#0b0d1e]/95 backdrop-blur-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-2xl">
-                {STORY_ORBS.slice(0, 12).map((orb) => (
-                  <button
-                    key={orb.id}
-                    type="button"
-                    onClick={() => applyOrb(orb)}
-                    className="flex items-center gap-2 px-2 py-1.5 rounded-xl bg-white/[0.04] hover:bg-violet-500/20 border border-white/10 hover:border-fuchsia-400/60 text-left text-xs transition"
-                  >
-                    <img src={orb.image} alt={orb.label} className="w-8 h-8 rounded-full object-cover ring-1 ring-violet-300/30 shrink-0" />
-                    <span className="truncate font-medium text-slate-100">{orb.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Collapsible Style & Advanced Settings Drawer */}
-            {styleOpen && (
-              <div className="rounded-2xl border border-violet-400/30 bg-[#0b0d1e]/95 backdrop-blur-xl p-4 space-y-4 shadow-2xl text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-white">Studio Direction &amp; Options</span>
-                  <button type="button" onClick={() => setStyleOpen(false)} className="text-slate-400 hover:text-white">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
+                {/* Mode Segmented Toggle */}
+                <div className="flex items-center gap-0.5 rounded-lg bg-black/45 p-0.5 border border-white/10 text-[11px] font-semibold">
                   {(
                     [
-                      { id: "3d_cinematic", label: "3D Cinematic" },
+                      { id: "3d_cinematic", label: "3D Film" },
                       { id: "realistic_explainer", label: "Realistic" },
-                      { id: "2d", label: "2D Cartoon" },
+                      { id: "2d", label: "2D Rig" },
                     ] as const
                   ).map((m) => (
                     <button
@@ -931,37 +684,177 @@ export function CreateHomeStudio() {
                         setAnimationMode(m.id);
                         setEngine(m.id === "2d" ? "2d_scripted" : "generative_ai");
                       }}
-                      className={`py-2 px-2 rounded-xl border font-semibold transition ${
+                      className={`px-2.5 py-1 rounded-md transition ${
                         animationMode === m.id
-                          ? "bg-violet-600/35 border-fuchsia-400 text-white"
-                          : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-violet-400/40"
+                          ? "bg-violet-600 text-white shadow"
+                          : "text-slate-400 hover:text-white"
                       }`}
                     >
                       {m.label}
                     </button>
                   ))}
                 </div>
+              </div>
 
-                {animationMode !== "2d" && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {THREE_D_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setThreeDDirection(opt.value)}
-                        className={`px-2.5 py-1 rounded-full border transition ${
-                          threeDDirection === opt.value
-                            ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
-                            : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-violet-400/40"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+              {/* Script Input */}
+              <div className="p-4 space-y-3">
+                <textarea
+                  ref={textareaRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  rows={5}
+                  placeholder="Write a story idea or paste scenes, dialogues & narrator lines — e.g. 'A tiny firefly guides a lost owl through a moonlit forest…'"
+                  className="w-full bg-transparent text-white placeholder:text-slate-500 text-sm sm:text-[15px] leading-relaxed resize-none focus:outline-none"
+                />
+
+                {refVideo && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-cyan-950/35 border border-cyan-400/25 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Film className="w-4 h-4 text-cyan-300 shrink-0" />
+                      <span className="truncate text-slate-200">
+                        Reference clip: {refVideo.width}×{refVideo.height} • {refVideo.durationSec}s
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteRef()}
+                      className="text-rose-300 hover:underline inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Remove
+                    </button>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                {/* Composer Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCastOpen((v) => !v);
+                        setStyleOpen(false);
+                      }}
+                      className={`px-2.5 h-9 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                        castOpen
+                          ? "bg-violet-500/25 border-violet-400 text-white"
+                          : "bg-white/[0.04] border-white/12 text-slate-200 hover:bg-white/[0.09]"
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5 text-fuchsia-300" /> Ideas
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStyleOpen((v) => !v);
+                        setCastOpen(false);
+                      }}
+                      className={`px-2.5 h-9 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                        styleOpen
+                          ? "bg-violet-500/25 border-violet-400 text-white"
+                          : "bg-white/[0.04] border-white/12 text-slate-200 hover:bg-white/[0.09]"
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-300" /> Style
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={cycleAspect}
+                      className="px-2.5 h-9 rounded-lg border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-xs font-semibold text-slate-200 transition"
+                    >
+                      {aspectRatio}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={cycleDuration}
+                      className="px-2.5 h-9 rounded-lg border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-xs font-semibold text-slate-200 inline-flex items-center gap-1 transition"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-violet-300" />
+                      {targetDurationSec === 0 ? "Auto" : `${targetDurationSec}s`}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowRefBox((v) => !v)}
+                      className={`px-2.5 h-9 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                        showRefBox || refVideo
+                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-100"
+                          : "bg-white/[0.04] border-white/12 text-slate-200 hover:bg-white/[0.09]"
+                      }`}
+                    >
+                      <Upload className="w-3.5 h-3.5" /> Ref
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={creating}
+                    onClick={() => void handleGenerate()}
+                    className="pp-cta-btn px-5 h-10 rounded-xl text-sm font-bold text-white inline-flex items-center gap-2 disabled:opacity-60"
+                  >
+                    {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    <span>{creating ? "Directing..." : "Generate Film"}</span>
+                    {!creating && <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Collapsible Ideas Grid */}
+            {castOpen && (
+              <div className="rounded-xl border border-violet-400/25 bg-[#0c1029]/95 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 shadow-2xl">
+                {STORY_LIBRARY.slice(0, 8).map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => applyStory(card)}
+                    className="flex items-center gap-2 p-1.5 rounded-lg bg-white/[0.04] hover:bg-violet-500/20 border border-white/10 hover:border-fuchsia-400/50 text-left text-xs transition"
+                  >
+                    <img src={card.image} alt={card.label} className="w-9 h-9 rounded-md object-cover shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-white">{card.label}</span>
+                      <span className="block text-[10px] text-slate-400">{card.tag}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Collapsible Style & Options Drawer */}
+            {styleOpen && (
+              <div className="rounded-xl border border-violet-400/25 bg-[#0c1029]/95 p-4 space-y-4 shadow-2xl text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white">Direction, Language &amp; Character Options</span>
+                  <button type="button" onClick={() => setStyleOpen(false)} className="text-slate-400 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {animationMode !== "2d" && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Visual Direction</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {THREE_D_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setThreeDDirection(opt.value)}
+                          className={`px-2.5 py-1 rounded-md border transition ${
+                            threeDDirection === opt.value
+                              ? "bg-cyan-500/20 border-cyan-400 text-cyan-100 font-semibold"
+                              : "bg-white/[0.04] border-white/10 text-slate-300 hover:border-violet-400/40"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="space-y-1 text-slate-400">
                     <span>Language</span>
                     <select value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="studio-input text-xs py-2 bg-[#070918]">
@@ -994,7 +887,7 @@ export function CreateHomeStudio() {
                   />
                 </label>
 
-                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                <div className="space-y-1.5 pt-2 border-t border-white/10">
                   <label className="flex items-center gap-2 text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1024,11 +917,11 @@ export function CreateHomeStudio() {
               </div>
             )}
 
-            {/* Collapsible Reference Video Upload Drawer */}
+            {/* Collapsible Reference Video Drawer */}
             {showRefBox && (
-              <div className="rounded-2xl border border-dashed border-cyan-400/35 bg-[#0b0d1e]/95 p-4 space-y-3 text-xs shadow-2xl">
+              <div className="rounded-xl border border-dashed border-cyan-400/35 bg-[#0c1029]/95 p-4 space-y-3 text-xs shadow-2xl">
                 {!refVideo ? (
-                  <label className="flex flex-col items-center justify-center py-4 px-4 rounded-xl border border-white/12 bg-[#070918] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
+                  <label className="flex flex-col items-center justify-center py-4 px-4 rounded-lg border border-white/12 bg-[#070918] hover:border-cyan-400/60 cursor-pointer transition text-center gap-1.5">
                     {refUploading ? (
                       <>
                         <Loader2 className="w-5 h-5 animate-spin text-cyan-300" />
@@ -1055,7 +948,7 @@ export function CreateHomeStudio() {
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-4 gap-1.5">
                       {refVideo.keyframes.map((kf, i) => (
-                        <img key={kf} src={kf} alt={`Keyframe ${i + 1}`} className="w-full aspect-video object-cover rounded-lg border border-white/15" />
+                        <img key={kf} src={kf} alt={`Keyframe ${i + 1}`} className="w-full aspect-video object-cover rounded-md border border-white/15" />
                       ))}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1065,8 +958,8 @@ export function CreateHomeStudio() {
                           key={st}
                           type="button"
                           onClick={() => setRefStrength(st)}
-                          className={`px-2 py-0.5 rounded-full capitalize border ${
-                            refStrength === st ? "bg-cyan-500/25 border-cyan-400 text-cyan-100" : "bg-white/[0.04] border-white/10 text-slate-400"
+                          className={`px-2 py-0.5 rounded-md capitalize border ${
+                            refStrength === st ? "bg-cyan-500/20 border-cyan-400 text-cyan-100" : "bg-white/[0.04] border-white/10 text-slate-400"
                           }`}
                         >
                           {st}
@@ -1093,21 +986,21 @@ export function CreateHomeStudio() {
             )}
 
             {error && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200 flex items-center gap-2">
+              <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs text-rose-200 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 {error}
               </div>
             )}
 
             {stages && (
-              <div className="rounded-2xl border border-violet-400/35 bg-[#0e1028]/95 p-4 space-y-2.5 text-xs">
+              <div className="rounded-xl border border-violet-400/35 bg-[#0e122d]/95 p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-white inline-flex items-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4 text-cyan-300" />
                     Production Plan Ready — Opening Studio...
                   </span>
                   {createdProjectId && (
-                    <button type="button" onClick={() => router.push(`/studio/${createdProjectId}`)} className="cantina-cta px-3 py-1 rounded-full font-bold text-white">
+                    <button type="button" onClick={() => router.push(`/studio/${createdProjectId}`)} className="pp-cta-btn px-3 py-1 rounded-lg font-bold text-white">
                       Open
                     </button>
                   )}
@@ -1122,159 +1015,302 @@ export function CreateHomeStudio() {
                 </div>
               </div>
             )}
-
-            <p className="text-center text-[11px] text-slate-400/80 leading-relaxed pt-1">
-              Unique characters &amp; shots created automatically per script — free AI frames, English &amp; Telugu MP3 voices, and MP4 export included (₹0).
-            </p>
           </div>
-        </div>
 
-        {/* Mobile Bottom Corner Orbs (matching Cantina mobile layout!) */}
-        <div className="flex lg:hidden items-center justify-between w-full max-w-[360px] mt-4 px-2">
-          {[STORY_ORBS[10], STORY_ORBS[7]].map((orb) => (
-            <button key={orb.id} type="button" onClick={() => applyOrb(orb)} title={orb.label}>
-              <div className="w-12 h-12 rounded-full overflow-hidden ring-2 ring-fuchsia-400/35 shadow-xl">
-                <img src={orb.image} alt={orb.label} className="w-full h-full object-cover" />
-              </div>
-            </button>
-          ))}
-        </div>
+          {/* RIGHT: Interactive 3D Tilted Storyboard Poster Fan */}
+          <div className="lg:col-span-5 flex flex-col items-center gap-5">
+            <div className="relative w-full max-w-[380px] h-[390px] sm:h-[430px] flex items-center justify-center">
+              {/* Back-Left Tilted Card */}
+              <button
+                type="button"
+                aria-label={`Preview ${prevReel.title}`}
+                onClick={() => setActiveReelIdx((activeReelIdx + FEATURED_REELS.length - 1) % FEATURED_REELS.length)}
+                className="absolute left-0 sm:left-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-90 transition-all duration-300 shadow-2xl"
+                style={{ transform: "rotate(-10deg) translateX(6px)" }}
+              >
+                <img src={prevReel.poster} alt={prevReel.title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-[#060816]/45" />
+              </button>
 
-        {/* Bottom Scroll Cue */}
-        <button
-          type="button"
-          onClick={() => showsRef.current?.scrollIntoView({ behavior: "smooth" })}
-          className="relative z-10 mt-8 sm:mt-10 flex flex-col items-center gap-2 text-xs font-medium text-slate-300 hover:text-white transition"
-        >
-          <span>Click to browse shows</span>
-          <span className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white flex items-center justify-center shadow-[0_0_26px_rgba(192,38,211,0.55)] hover:scale-110 transition">
-            <ArrowDown className="w-4 h-4" />
-          </span>
-        </button>
-      </section>
+              {/* Back-Right Tilted Card */}
+              <button
+                type="button"
+                aria-label={`Preview ${nextReel.title}`}
+                onClick={() => setActiveReelIdx((activeReelIdx + 1) % FEATURED_REELS.length)}
+                className="absolute right-0 sm:right-1 top-10 w-[170px] sm:w-[192px] aspect-[3/4] rounded-2xl overflow-hidden border border-white/15 opacity-60 hover:opacity-90 transition-all duration-300 shadow-2xl"
+                style={{ transform: "rotate(10deg) translateX(-6px)" }}
+              >
+                <img src={nextReel.poster} alt={nextReel.title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-[#060816]/45" />
+              </button>
 
-      {/* Full-Bleed 9:16 Shows Carousel (Cantina replica with Pixel Paradise ambient glow) */}
-      <section
-        ref={showsRef}
-        id="shows"
-        className="relative min-h-[92vh] flex flex-col items-center justify-center px-4 py-16 overflow-hidden border-t border-violet-300/[0.08]"
-      >
-        {/* Dynamic Ambient Blurred Wash */}
-        <div
-          className="pointer-events-none absolute inset-0 transition-all duration-700"
-          style={{
-            background: `radial-gradient(circle at 46% 50%, ${activeShow.accent} 0%, ${activeShow.accent2} 34%, rgba(6,7,20,0.96) 70%, #060714 100%)`,
-          }}
-        />
+              {/* Front Active Poster Card */}
+              <button
+                type="button"
+                onClick={() => {
+                  const found = STORY_LIBRARY.find((s) => s.id === activeReel.storyId);
+                  if (found) applyStory(found);
+                }}
+                className="pp-poster-hover relative z-10 w-[228px] sm:w-[258px] aspect-[3/4] rounded-2xl overflow-hidden border border-violet-300/40 shadow-[0_30px_80px_rgba(2,4,14,0.85)] text-left group"
+              >
+                <img src={activeReel.poster} alt={activeReel.title} className="absolute inset-0 w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060816] via-[#060816]/20 to-black/25" />
 
-        <div className="relative z-10 w-full max-w-4xl flex flex-col items-center gap-7">
-          {/* Show Header */}
-          <div className="flex items-center gap-3">
-            <img
-              src={activeShow.poster}
-              alt={activeShow.title}
-              className="w-12 h-12 rounded-xl object-cover border border-white/25 shadow-xl"
-            />
-            <div className="text-left">
-              <div className="text-lg sm:text-xl font-bold text-white leading-tight">{activeShow.title}</div>
-              <div className="text-xs text-slate-300">
-                Created by <span className="text-white font-semibold">{activeShow.creator}</span>
-              </div>
+                <div className="absolute top-3 inset-x-3 flex items-center justify-between text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-black/55 backdrop-blur border border-white/15 text-cyan-200 tracking-wider">
+                    {activeReel.meta}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-violet-600/75 text-white">
+                    {activeReel.duration}
+                  </span>
+                </div>
+
+                <div className="absolute inset-x-3.5 bottom-3.5 space-y-1.5">
+                  <div className="text-[10px] font-mono text-fuchsia-300 tracking-widest">{activeReel.scenes}</div>
+                  <div className="text-lg font-extrabold text-white leading-tight">{activeReel.title}</div>
+                  <div className="text-[11px] text-slate-300 leading-snug line-clamp-2">{activeReel.subtitle}</div>
+                  <div className="pt-1 inline-flex items-center gap-1.5 text-[11px] font-bold text-cyan-300 group-hover:text-white transition">
+                    <Play className="w-3.5 h-3.5 fill-current" /> Load this script
+                  </div>
+                </div>
+              </button>
+            </div>
+
+            {/* Clean Reel Selector Dots */}
+            <div className="flex items-center gap-2">
+              {FEATURED_REELS.map((r, i) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setActiveReelIdx(i)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    i === activeReelIdx ? "w-8 bg-gradient-to-r from-violet-400 to-cyan-300" : "w-2 bg-white/20 hover:bg-white/40"
+                  }`}
+                  aria-label={`Select ${r.title}`}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* =====================================================================
+            CAST & WORLDS FILMSTRIP (Rounded-Square Cards + Category Tabs)
+           ===================================================================== */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-white">Quick-Start Story Filmstrip</h2>
+              <p className="text-xs text-slate-400">Pick any original character or world frame to pre-fill your script — or write your own above.</p>
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-lg bg-[#0d1129]/80 border border-white/10 p-1 text-xs font-semibold">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "stories", label: "3D Stories" },
+                  { id: "science", label: "Science" },
+                  { id: "regional", label: "Telugu & Kids" },
+                  { id: "worlds", label: "Worlds" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setCategory(t.id)}
+                  className={`px-3 py-1 rounded-md transition ${
+                    category === t.id ? "bg-violet-600 text-white" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Centered Active 9:16 Card + Dimmed Next Preview Card */}
-          <div className="flex items-center justify-center gap-6 w-full">
-            <button
-              type="button"
-              onClick={() => {
-                if (activeShow.href) {
-                  router.push(activeShow.href);
-                } else if (activeShow.orbId) {
-                  const found = STORY_ORBS.find((o) => o.id === activeShow.orbId);
-                  if (found) applyOrb(found);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
-              className="relative w-[268px] sm:w-[308px] aspect-[9/16] rounded-[26px] overflow-hidden border border-violet-300/25 shadow-[0_32px_90px_rgba(0,0,0,0.8)] group text-left transition-transform duration-300 hover:scale-[1.02]"
-            >
-              <img src={activeShow.poster} alt={activeShow.title} className="absolute inset-0 w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#060714]/92 via-transparent to-black/20" />
-              <span className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md border border-white/25 flex items-center justify-center text-white group-hover:bg-gradient-to-r group-hover:from-violet-500 group-hover:to-fuchsia-500 transition">
-                <Play className="w-4 h-4 fill-current ml-0.5" />
-              </span>
-              <div className="absolute inset-x-4 bottom-4 space-y-1.5">
-                <span className="inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-violet-600/45 backdrop-blur-md border border-white/20 text-white">
-                  {activeShow.badge}
-                </span>
-                <div className="text-base font-extrabold text-white leading-snug">{activeShow.subtitle}</div>
-                <div className="text-[11px] text-slate-200 flex items-center justify-between">
-                  <span>{activeShow.href ? "Open in Studio" : "Try this story"}</span>
-                  <span>{activeShow.duration}</span>
-                </div>
-              </div>
-            </button>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+            {filteredCards.map((card) => {
+              const active = selectedStoryId === card.id;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => applyStory(card, true)}
+                  className={`shrink-0 w-[112px] sm:w-[126px] rounded-xl overflow-hidden border text-left group transition-all ${
+                    active
+                      ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)] -translate-y-0.5"
+                      : "border-white/10 bg-[#0d1129]/70 hover:border-violet-400/60 hover:-translate-y-0.5"
+                  }`}
+                >
+                  <div className="aspect-square overflow-hidden relative">
+                    <img src={card.image} alt={card.label} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#090d24] to-transparent" />
+                  </div>
+                  <div className="p-2 bg-[#0b0f26]">
+                    <div className="text-[11px] font-bold text-white truncate">{card.label}</div>
+                    <div className="text-[9px] font-medium text-violet-300/80 uppercase tracking-wider truncate">{card.tag}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-            {/* Dimmed Next Preview Card */}
-            <button
-              type="button"
-              onClick={() => setActiveShowIdx((i) => (i + 1) % showItems.length)}
-              className="hidden sm:block relative w-[205px] aspect-[9/16] rounded-[22px] overflow-hidden border border-violet-300/15 opacity-60 hover:opacity-95 transition text-left"
+        {/* =====================================================================
+            3-STEP STUDIO PIPELINE STRIP
+           ===================================================================== */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              step: "01",
+              icon: Layers,
+              title: "One Script, Zero Forms",
+              desc: "Describe a world or paste full scenes with dialogues. No separate character builder required.",
+              accent: "text-violet-300 border-violet-500/25",
+            },
+            {
+              step: "02",
+              icon: Sparkles,
+              title: "Unique Cast & Shot Plan",
+              desc: "Every project gets its own visual direction, color palette, camera angles, and character seeds.",
+              accent: "text-fuchsia-300 border-fuchsia-500/25",
+            },
+            {
+              step: "03",
+              icon: Mic,
+              title: "Free Voices & MP4 Export",
+              desc: "Built-in English & Telugu MP3 voices, AI frames, subtitles, and FFmpeg MP4 assembly at ₹0.",
+              accent: "text-cyan-300 border-cyan-500/25",
+            },
+          ].map(({ step, icon: Icon, title, desc, accent }) => (
+            <div
+              key={step}
+              className={`rounded-2xl border bg-[#0b0f26]/70 p-5 flex items-start gap-4 ${accent}`}
             >
-              <img src={nextShow.poster} alt={nextShow.title} className="absolute inset-0 w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-[#060714]/50" />
-              <div className="absolute inset-x-3 bottom-3 space-y-1">
-                <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-white">
-                  {nextShow.badge}
-                </span>
-                <div className="text-xs font-bold text-white leading-snug">{nextShow.title}</div>
+              <div className="shrink-0 w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center">
+                <Icon className="w-5 h-5" />
               </div>
-            </button>
+              <div className="space-y-1">
+                <div className="text-[10px] font-mono tracking-widest opacity-75">STEP {step}</div>
+                <div className="text-sm font-bold text-white">{title}</div>
+                <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* =====================================================================
+            SCREENING ROOM (Editorial 4-Column Bento Poster Grid)
+           ===================================================================== */}
+        <section id="screening-room" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-black tracking-tight text-white">Screening Room</h2>
+              <p className="text-xs text-slate-400">Browse featured story starters or reopen your recent studio projects.</p>
+            </div>
+            <div className="flex items-center gap-1 rounded-lg bg-[#0d1129]/80 border border-white/10 p-1 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setRoomTab("featured")}
+                className={`px-3.5 py-1.5 rounded-md transition ${roomTab === "featured" ? "bg-violet-600 text-white" : "text-slate-400 hover:text-white"}`}
+              >
+                Featured
+              </button>
+              <button
+                type="button"
+                onClick={() => setRoomTab("yours")}
+                className={`px-3.5 py-1.5 rounded-md transition ${roomTab === "yours" ? "bg-violet-600 text-white" : "text-slate-400 hover:text-white"}`}
+              >
+                Your Projects ({recentProjects.length})
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveShowIdx((i) => (i + 1) % showItems.length)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-violet-300/20 bg-black/45 backdrop-blur-md text-xs font-semibold text-white hover:bg-violet-500/25 transition"
-          >
-            Next show
-            <span className="w-5 h-5 rounded-full bg-white text-[#060714] flex items-center justify-center">
-              <ChevronDown className="w-3.5 h-3.5" />
-            </span>
-          </button>
-        </div>
-      </section>
+          {roomTab === "featured" ? (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {FEATURED_REELS.map((reel) => (
+                <button
+                  key={reel.id}
+                  type="button"
+                  onClick={() => {
+                    const found = STORY_LIBRARY.find((s) => s.id === reel.storyId);
+                    if (found) applyStory(found, true);
+                  }}
+                  className="pp-poster-hover relative aspect-[3/4] rounded-2xl overflow-hidden border border-white/12 text-left group"
+                >
+                  <img src={reel.poster} alt={reel.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#060816] via-[#060816]/25 to-transparent" />
+                  <div className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/55 backdrop-blur border border-white/15 text-[10px] font-bold text-white">
+                    {reel.scenes}
+                  </div>
+                  <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-violet-600/80 text-[10px] font-bold text-white">
+                    {reel.duration}
+                  </div>
+                  <div className="absolute inset-x-3.5 bottom-3.5 space-y-1">
+                    <div className="text-[10px] font-semibold tracking-wider text-cyan-300">{reel.meta}</div>
+                    <div className="text-sm sm:text-base font-extrabold text-white leading-tight">{reel.title}</div>
+                    <p className="text-[11px] text-slate-300 line-clamp-2 hidden sm:block">{reel.subtitle}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : recentProjects.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-[#0b0f26]/60 p-10 text-center space-y-2">
+              <p className="text-sm font-semibold text-white">No projects yet</p>
+              <p className="text-xs text-slate-400">Pick any starter poster above or paste a script to create your first animated film.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {recentProjects.map((p, idx) => {
+                const thumb = p.scenes?.find((s) => s.imageUrl)?.imageUrl || fallbackPosters[idx % fallbackPosters.length];
+                const totalDur = Math.max(5, Math.round((p.scenes || []).reduce((acc, s) => acc + (s.durationSec || 5), 0)));
+                const mm = Math.floor(totalDur / 60);
+                const ss = String(totalDur % 60).padStart(2, "0");
+                return (
+                  <Link
+                    key={p.id}
+                    href={`/studio/${p.id}`}
+                    className="pp-poster-hover relative aspect-[3/4] rounded-2xl overflow-hidden border border-white/12 text-left group block"
+                  >
+                    <img src={thumb} alt={p.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060816] via-[#060816]/30 to-transparent" />
+                    <div className="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/55 backdrop-blur border border-white/15 text-[10px] font-bold text-white">
+                      {(p.scenes?.length || 1)} {(p.scenes?.length || 1) === 1 ? "SCENE" : "SCENES"}
+                    </div>
+                    <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-fuchsia-600/80 text-[10px] font-bold text-white">
+                      {mm}:{ss}
+                    </div>
+                    <div className="absolute inset-x-3.5 bottom-3.5 space-y-1">
+                      <div className="text-[10px] font-semibold tracking-wider text-cyan-300 uppercase">
+                        {p.animationMode === "2d" ? "2D Rig" : p.animationMode === "realistic_explainer" ? "Realistic" : "3D Film"} • {p.aspectRatio}
+                      </div>
+                      <div className="text-sm sm:text-base font-extrabold text-white leading-tight">
+                        {cleanShortTitle(p.title, 34)}
+                      </div>
+                      <div className="text-[11px] font-semibold text-violet-300 inline-flex items-center gap-1">
+                        Open Studio <ArrowRight className="w-3 h-3" />
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
 
-      {/* Bottom Conversion CTA & Minimal Footer */}
-      <footer className="relative z-10 border-t border-violet-300/[0.08] bg-[#060714] px-6 py-16 text-center space-y-8">
-        <div className="max-w-xl mx-auto space-y-3">
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-            Watch more on Pixel Paradise
-          </h2>
-          <p className="text-sm text-slate-400">
-            Every story, every unique character, free AI frames, English &amp; Telugu MP3 voices, and the tools to make your own.
-          </p>
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                textareaRef.current?.focus();
-              }}
-              className="cantina-cta px-8 py-3.5 rounded-full text-white text-sm font-extrabold inline-flex items-center gap-2"
-            >
-              <Sparkles className="w-4 h-4" /> Start Creating Free
-            </button>
+      {/* Studio Footer */}
+      <footer className="border-t border-white/[0.08] bg-[#050712] px-6 py-10">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="flex items-center gap-2.5">
+            <span className="font-black tracking-[0.12em] text-white">PIXEL PARADISE</span>
+            <span className="text-slate-600">•</span>
+            <span>Create Stories. Bring Characters to Life.</span>
           </div>
-        </div>
-
-        <div className="max-w-6xl mx-auto pt-8 border-t border-violet-300/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <span>© 2026 Pixel Paradise AI Studio</span>
-          <div className="flex items-center gap-5">
-            <Link href="/dashboard" className="hover:text-violet-300 transition">My Shows</Link>
-            <Link href="/studio" className="hover:text-violet-300 transition">Studio</Link>
-            <Link href="/voices" className="hover:text-violet-300 transition">Voices</Link>
-            <Link href="/settings" className="hover:text-violet-300 transition">Settings</Link>
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <Link href="/dashboard" className="hover:text-white transition">My Projects</Link>
+            <Link href="/studio" className="hover:text-white transition">Studio</Link>
+            <Link href="/voices" className="hover:text-white transition">Voices</Link>
+            <Link href="/library" className="hover:text-white transition">Editor &amp; SFX</Link>
+            <Link href="/settings" className="hover:text-white transition">Settings</Link>
           </div>
         </div>
       </footer>
