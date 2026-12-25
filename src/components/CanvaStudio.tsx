@@ -50,6 +50,7 @@ interface StudioScene {
   motion: MotionType;
   fx: FxType;
   grade: GradeType;
+  characterDesc?: string;
   showCounter?: boolean;
   isEndCard?: boolean;
   prompt: string;
@@ -176,12 +177,6 @@ When twilight falls, glowing paper lanterns turn the harbor water into liquid go
   },
 ];
 
-const CAST = [
-  { id: "char-leo", name: "Leo", tag: "Baby Lion" },
-  { id: "char-ellie", name: "Ellie", tag: "Baby Elephant" },
-  { id: "char-bluebird", name: "Blue Bird", tag: "Baby Bird" },
-];
-
 const GRADES: Record<GradeType, { label: string; filter: string; tint: string }> = {
   natural: { label: "Natural", filter: "brightness(1.02) contrast(1.05) saturate(1.06)", tint: "rgba(0,0,0,0)" },
   golden: { label: "Golden", filter: "brightness(1.04) contrast(1.10) saturate(1.16) sepia(0.14)", tint: "rgba(245,158,11,0.12)" },
@@ -265,7 +260,6 @@ export function CanvaStudio() {
   const [promptBox, setPromptBox] = useState(defaultPreset.text);
   const [style, setStyle] = useState<VisualStyle>(defaultPreset.style);
   const [language, setLanguage] = useState<LanguageCode>(defaultPreset.lang);
-  const [selectedCast, setSelectedCast] = useState<string[]>([]);
   const [aspect, setAspect] = useState<AspectRatio>(defaultPreset.aspect);
   const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(defaultPreset.captionStyle);
   const [hookTitle, setHookTitle] = useState(defaultPreset.hookTitle || "");
@@ -821,7 +815,7 @@ export function CanvaStudio() {
             genre: "Cinematic",
             audience: "YouTube",
             moral: "",
-            characterIds: selectedCast,
+            characterIds: [],
             rawScript: promptBox,
           }),
         });
@@ -965,7 +959,7 @@ export function CanvaStudio() {
         id: `exp-sc-${i}`,
         position: i,
         title: `Scene ${i + 1}`,
-        description: sc.text,
+        description: sc.characterDesc?.trim() ? `${sc.characterDesc.trim()} — ${sc.text}` : sc.text,
         background: sc.text,
         cameraDirection: sc.motion,
         sfxSuggestion: "",
@@ -1108,7 +1102,6 @@ export function CanvaStudio() {
             {mobileMenuOpen && (
               <div className="absolute right-0 mt-2 w-48 studio-card rounded-xl p-1.5 shadow-2xl z-50 text-xs">
                 <Link href="/dashboard" className="block px-3 py-2 rounded-lg hover:bg-[#1f254f]">All Projects</Link>
-                <Link href="/characters" className="block px-3 py-2 rounded-lg hover:bg-[#1f254f]">Characters</Link>
                 <Link href="/login" className="block px-3 py-2 rounded-lg hover:bg-[#1f254f]">Login / Account</Link>
                 <Link href="/settings" className="block px-3 py-2 rounded-lg hover:bg-[#1f254f]">API Settings</Link>
               </div>
@@ -1187,7 +1180,7 @@ export function CanvaStudio() {
                     Describe your video
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Write your idea or script in one box — we build every scene automatically.
+                    Write your story and describe any character right inside the scene — no separate setup needed.
                   </p>
                 </div>
 
@@ -1259,25 +1252,6 @@ export function CanvaStudio() {
                   </label>
                 </div>
 
-                <div className="space-y-1.5">
-                  <span className="text-xs text-slate-400">Optional Characters</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CAST.map((c) => {
-                      const on = selectedCast.includes(c.id);
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setSelectedCast((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id]))}
-                          className={`px-2.5 py-1 rounded-full text-xs border transition ${on ? "bg-violet-600/40 border-violet-400 text-white" : "bg-[#111530] border-[#2b3262] text-slate-300"}`}
-                        >
-                          {c.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
                 <button
                   type="button"
                   disabled={building}
@@ -1317,6 +1291,16 @@ export function CanvaStudio() {
 
                 {activeScene && (
                   <div className="space-y-2.5 pt-3 border-t border-[#252b54] text-xs">
+                    <label className="block space-y-1 text-slate-400">
+                      <span>Character in this scene</span>
+                      <textarea
+                        rows={2}
+                        value={activeScene.characterDesc || ""}
+                        onChange={(e) => updateActive({ characterDesc: e.target.value })}
+                        placeholder="Describe who is in this scene (e.g. cute golden baby lion, blue vest, big eyes)..."
+                        className="studio-input text-xs leading-relaxed"
+                      />
+                    </label>
                     <label className="block space-y-1 text-slate-400">
                       <span>Camera Move</span>
                       <select value={activeScene.motion} onChange={(e) => updateActive({ motion: e.target.value as MotionType })} className="studio-input text-xs py-1.5">
@@ -1358,7 +1342,11 @@ export function CanvaStudio() {
                     <button
                       type="button"
                       onClick={async () => {
-                        try { await navigator.clipboard.writeText(activeScene.prompt); showToast("Copied AI video prompt!"); } catch { showToast("Prompt ready"); }
+                        const charPart = activeScene.characterDesc?.trim()
+                          ? `, character: ${activeScene.characterDesc.trim()}`
+                          : "";
+                        const fullPrompt = `${activeScene.prompt}${charPart}`;
+                        try { await navigator.clipboard.writeText(fullPrompt); showToast("Copied AI video prompt!"); } catch { showToast("Prompt ready"); }
                       }}
                       className="studio-btn-secondary w-full text-xs py-2"
                     >

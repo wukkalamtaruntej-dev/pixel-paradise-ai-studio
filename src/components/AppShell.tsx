@@ -14,14 +14,12 @@ import {
   Music2,
   Settings,
   Sparkles,
-  Users,
   X,
 } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Canva Studio", icon: Sparkles },
   { href: "/dashboard", label: "My Projects", icon: Film },
-  { href: "/characters", label: "My Characters", icon: Users },
   { href: "/voices", label: "Voice Library", icon: Mic },
   { href: "/library", label: "Music & SFX", icon: Music2 },
   { href: "/templates", label: "Video Templates", icon: LayoutGrid },
