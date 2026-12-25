@@ -83,14 +83,22 @@ export async function POST(req: Request) {
       status: "success",
       createdAt: new Date().toISOString(),
     });
+    const { runProductionQC } = await import("@/lib/productionPlanner");
+    project.qcReport = runProductionQC(project);
     writeDb(db);
     return NextResponse.json({
       urls,
       project,
       promptUsed,
-      consistencyNote: refPaths.length
-        ? `Conditioned on ${refPaths.length} project-scoped reference image(s).`
-        : "No reference image attached yet; exact pixel-level character consistency cannot be guaranteed by text prompts alone.",
+      provider: result.provider,
+      model: result.model,
+      notice: result.notice,
+      consistencyNote:
+        result.supportsReferences && refPaths.length
+          ? `Conditioned on ${refPaths.length} project-scoped reference image(s).`
+          : result.supportsReferences
+            ? "No reference image attached yet; exact pixel-level character consistency cannot be guaranteed by text prompts alone."
+            : `${result.provider} is text-to-image only (does not lock reference images).`,
     });
   } catch (err) {
     if (err instanceof NeedsConfigurationError) {

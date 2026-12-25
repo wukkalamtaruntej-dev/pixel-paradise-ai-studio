@@ -68,7 +68,16 @@ export async function POST(req: Request) {
     animationMode: data.animationMode,
   });
 
-  const hasImage = Boolean(process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL);
+  const hasFreeImage =
+    Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ||
+    process.env.DISABLE_FREE_POLLINATIONS !== "true";
+  const hasImage = Boolean(process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL) || hasFreeImage;
+  const imageProvider =
+    process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL
+      ? process.env.IMAGE_PROVIDER || "gemini"
+      : process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+        ? "cloudflare-workers-ai"
+        : "pollinations-free";
   const hasVideo = Boolean(process.env.VIDEO_API_KEY && process.env.VIDEO_MODEL);
   const hasTts = Boolean(process.env.TTS_API_KEY);
   const comfy = await checkComfyUI();
@@ -123,10 +132,16 @@ export async function POST(req: Request) {
       is2D ? "completed" : hasImage || comfy.reachable ? "pending" : "needs_configuration",
       is2D
         ? "2D Canvas assets ready locally on CPU (₹0)."
-        : hasImage || comfy.reachable
-          ? "Provider configured — click Generate Image on any scene in Studio to render real 3D frames using these prompts."
-          : "Needs IMAGE_API_KEY + IMAGE_MODEL or reachable COMFYUI_BASE_URL (GPU) to render real 3D frames.",
-      is2D ? "2d-scripted-canvas" : comfy.reachable ? "comfyui" : process.env.IMAGE_PROVIDER || "gemini"
+        : comfy.reachable
+          ? "ComfyUI GPU reachable — ready for rendering."
+          : hasImage
+            ? imageProvider === "pollinations-free"
+              ? "Free Pollinations.ai active (₹0, no card; small corner watermark, no ref-image lock). Click Generate Frame in Studio."
+              : imageProvider === "cloudflare-workers-ai"
+                ? "Free Cloudflare Workers AI (FLUX) active (₹0, no watermark). Click Generate Frame in Studio."
+                : "Gemini image provider configured — click Generate Frame in Studio."
+            : "Needs IMAGE_API_KEY + IMAGE_MODEL or CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN.",
+      is2D ? "2d-scripted-canvas" : comfy.reachable ? "comfyui" : imageProvider
     ),
     stage(
       "diagrams",
@@ -144,18 +159,18 @@ export async function POST(req: Request) {
       is2D
         ? "Live 2D rigged animation ready (blinking, talking mouths, gestures, ₹0 CPU)."
         : hasVideo || comfy.reachable
-          ? "Video provider configured — submit shots from Animation Studio. Note: cross-shot identity requires provider image conditioning."
-          : "True 3D animation requires VIDEO_API_KEY + VIDEO_MODEL or your own ComfyUI GPU endpoint (Render free tier has no GPU).",
+          ? "Video provider configured — submit shots from Animation Studio."
+          : "True skeletal 3D clips need VIDEO_API_KEY or a GPU. Free ₹0 alternative: generate free frames + Edge TTS voices, then Export MP4 with smooth camera motion & subtitles.",
       is2D ? "2d-rigged-canvas" : comfy.reachable ? "comfyui" : process.env.VIDEO_PROVIDER || "replicate"
     ),
     stage(
       "speech",
       "Narration & character voices",
-      hasTts ? "pending" : "needs_configuration",
+      "pending",
       hasTts
-        ? "TTS configured — generate server MP3 voices inside Voice & Audio."
-        : "Live browser SpeechSynthesis preview works free (₹0). Add TTS_API_KEY for downloadable MP3 voices.",
-      hasTts ? process.env.TTS_PROVIDER || "google" : "browser-speech"
+        ? "Google Cloud TTS configured — generate MP3 voices inside Studio."
+        : "Free Edge TTS active (₹0, no card): generates downloadable English + Telugu MP3 voices mixed into exported MP4s.",
+      hasTts ? process.env.TTS_PROVIDER || "google" : "edge-tts-free"
     ),
     stage(
       "subtitles",

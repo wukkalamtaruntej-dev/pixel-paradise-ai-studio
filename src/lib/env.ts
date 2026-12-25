@@ -48,16 +48,34 @@ export function getProviderStatuses(): ProviderStatus[] {
     },
     {
       capability: "image",
-      label: "AI Image Generator (External API)",
-      provider: process.env.IMAGE_PROVIDER || "gemini",
-      configured: Boolean(process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL),
-      requiresGpu: true,
-      model: process.env.IMAGE_MODEL || undefined,
-      envVars: ["IMAGE_API_KEY", "IMAGE_MODEL"],
-      costNote: process.env.IMAGE_COST_USD
-        ? `Configured estimate: $${process.env.IMAGE_COST_USD} / image`
-        : "Usually paid/credit-based. Set IMAGE_COST_USD in .env.local to track estimates.",
-      freeOption: "Built-in 2D Illustrated Canvas Engine, 6 demo backdrops, or manual image uploads (₹0).",
+      label: "AI Image Generator",
+      provider:
+        process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL
+          ? process.env.IMAGE_PROVIDER || "gemini"
+          : process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+            ? "cloudflare-workers-ai"
+            : "pollinations-free",
+      configured:
+        Boolean(process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL) ||
+        Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ||
+        process.env.DISABLE_FREE_POLLINATIONS !== "true",
+      requiresGpu: false,
+      model:
+        process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL
+          ? process.env.IMAGE_MODEL
+          : process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+            ? process.env.CLOUDFLARE_IMAGE_MODEL || "@cf/black-forest-labs/flux-1-schnell"
+            : "sana-free",
+      envVars: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "IMAGE_API_KEY", "IMAGE_MODEL"],
+      costNote:
+        process.env.IMAGE_API_KEY && process.env.IMAGE_MODEL
+          ? process.env.IMAGE_COST_USD
+            ? `Configured estimate: $${process.env.IMAGE_COST_USD} / image`
+            : "Using paid/quota Gemini image model with reference-image support."
+          : process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+            ? "₹0 — Cloudflare Workers AI free tier (10,000 neurons/day, no card, no watermark)."
+            : "₹0 — Free Pollinations.ai active now (no card; small watermark, no reference-image lock).",
+      freeOption: "Active now! Add CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN for free watermark-free FLUX images.",
     },
     {
       capability: "video",
@@ -69,18 +87,20 @@ export function getProviderStatuses(): ProviderStatus[] {
       envVars: ["VIDEO_API_KEY", "VIDEO_MODEL"],
       costNote: process.env.VIDEO_COST_PER_SEC
         ? `Configured estimate: $${process.env.VIDEO_COST_PER_SEC} / sec (1 min ≈ $${(Number(process.env.VIDEO_COST_PER_SEC) * 60).toFixed(2)})`
-        : "Typically $0.03–$0.40/sec on external APIs. Verify provider pricing before running.",
-      freeOption: "Use the 2D Scripted Animation Engine or upload your own MP4/MOV/WebM clips (₹0).",
+        : "True skeletal AI video needs a paid API (Replicate) or your own GPU PC.",
+      freeOption: "₹0 alternative active now: generate free scene images + free Edge TTS voices, then Export MP4 with smooth camera motion & subtitles!",
     },
     {
       capability: "tts",
       label: "AI Voice Studio (TTS)",
-      provider: process.env.TTS_PROVIDER || "google",
-      configured: Boolean(process.env.TTS_API_KEY),
-      model: process.env.TTS_MODEL || "Chirp3-HD",
+      provider: process.env.TTS_API_KEY ? process.env.TTS_PROVIDER || "google" : "edge-tts-free",
+      configured: true,
+      model: process.env.TTS_API_KEY ? process.env.TTS_MODEL || "Chirp3-HD" : "Edge Neural (EN + TE)",
       envVars: ["TTS_API_KEY"],
-      costNote: "Google Cloud TTS supports English + Telugu (te-IN); billing card required even for free quotas.",
-      freeOption: "Live browser SpeechSynthesis preview (English/Telugu voices available on your device, ₹0).",
+      costNote: process.env.TTS_API_KEY
+        ? "Using Google Cloud TTS (supports English + Telugu te-IN)."
+        : "₹0 — Free Edge TTS active now (downloadable English + Telugu MP3s, no card required).",
+      freeOption: "Active now! Powers real MP3 voiceovers mixed directly into exported MP4 videos.",
     },
     {
       capability: "lipsync",

@@ -328,9 +328,103 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       }
       if (!res.ok) throw new Error(data.error || `Failed to generate ${kind}.`);
       if (data.project) setProject(data.project);
-      flash(kind === "image" ? "Generated 3D scene frame!" : `Submitted 3D video job (${data.job?.id})!`);
+      flash(
+        kind === "image"
+          ? data.notice || `Generated 3D scene frame (${data.provider || "image"})!`
+          : `Submitted 3D video job (${data.job?.id})!`
+      );
     } catch (err) {
       flash(err instanceof Error ? err.message : "Generation failed.");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
+  const generateSceneVoice = async () => {
+    if (!project || !activeScene) return;
+    const dlg = activeScene.dialogues?.[0];
+    if (!dlg || !dlg.text.trim()) {
+      flash("Add narration or dialogue text first.");
+      return;
+    }
+    setGenBusy("voice");
+    try {
+      const res = await fetch("/api/voice/line", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: project.id,
+          sceneId: activeScene.id,
+          dialogueId: dlg.id,
+          speaker: dlg.speaker,
+          text: dlg.text,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Voice generation failed.");
+      if (data.project) setProject(data.project);
+      flash(`Generated free MP3 voice (${data.languageCode}) — mixed into Export MP4!`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Voice generation failed.");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
+  const generateAllFreeAssets = async () => {
+    if (!project || !scenes.length || genBusy) return;
+    setGenBusy("all");
+    let latestProject = project;
+    let imgOk = 0;
+    let voiceOk = 0;
+    try {
+      for (let i = 0; i < latestProject.scenes.length; i++) {
+        const sc = latestProject.scenes[i];
+        if (!sc.imageUrl && !sc.videoUrl && !sc.lipsyncVideoUrl) {
+          flash(`Generating free frame ${i + 1}/${latestProject.scenes.length}...`);
+          const res = await fetch("/api/images", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectId: latestProject.id,
+              sceneId: sc.id,
+              prompt: sc.imagePrompt || sc.description,
+              expression: sc.expression || "friendly",
+              variations: 1,
+              characterIds: sc.characterIds || [],
+            }),
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (d.project) latestProject = d.project;
+            imgOk++;
+          }
+        }
+        const dlg = sc.dialogues?.[0];
+        if (dlg && dlg.text.trim() && !dlg.audioUrl) {
+          flash(`Generating free voice ${i + 1}/${latestProject.scenes.length}...`);
+          const vr = await fetch("/api/voice/line", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectId: latestProject.id,
+              sceneId: sc.id,
+              dialogueId: dlg.id,
+              speaker: dlg.speaker,
+              text: dlg.text,
+            }),
+          });
+          if (vr.ok) {
+            const vd = await vr.json();
+            if (vd.project) latestProject = vd.project;
+            voiceOk++;
+          }
+        }
+        setProject(latestProject);
+      }
+      flash(`Done! Generated ${imgOk} free frame(s) & ${voiceOk} free MP3 voice(s). Click Export MP4!`);
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Batch free generation failed.");
     } finally {
       setGenBusy(null);
     }
@@ -630,11 +724,20 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                         Continuity: {activeScene.continuityNotes}
                       </div>
                     )}
-                    <div className="text-[10px] text-amber-200/90 bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
-                      Real 3D rendering requires IMAGE_API_KEY / VIDEO_API_KEY or a ComfyUI GPU endpoint (Render free tier has no GPU). Use the buttons below once configured or upload your own clip.
+                    <div className="text-[10px] text-emerald-200/90 bg-emerald-950/35 border border-emerald-500/25 rounded-lg px-2.5 py-1.5">
+                      Free ₹0 mode active: generates AI-illustrated frames (Pollinations.ai; small watermark, or Cloudflare FLUX for no watermark) + English/Telugu MP3 voices (Edge TTS). True skeletal 3D motion clips still require VIDEO_API_KEY / COMFYUI_BASE_URL — without them, Export MP4 renders smooth camera-motion video with voice &amp; subtitles.
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void generateAllFreeAssets()}
+                      className="studio-btn-primary py-1.5 px-3 text-xs"
+                    >
+                      {genBusy === "all" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                      Auto-Generate All Frames &amp; Voices (₹0)
+                    </button>
                     <button
                       type="button"
                       disabled={genBusy !== null}
@@ -642,16 +745,16 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       className="studio-btn-secondary py-1.5 px-3 text-xs"
                     >
                       {genBusy === "image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                      Generate 3D Frame
+                      Generate Frame (Free)
                     </button>
                     <button
                       type="button"
                       disabled={genBusy !== null}
                       onClick={() => void generateSceneAsset("video")}
-                      className="studio-btn-primary py-1.5 px-3 text-xs"
+                      className="studio-btn-secondary py-1.5 px-3 text-xs"
                     >
                       {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                      Generate 3D Clip
+                      Generate 3D Clip (Paid/GPU)
                     </button>
                     <button
                       type="button"
@@ -668,6 +771,46 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       <Copy className="w-3.5 h-3.5" /> Copy Prompt
                     </button>
                   </div>
+                </div>
+              ) : (project.animationMode === "3d_cinematic" || project.animationMode === "realistic_explainer") &&
+                activeScene &&
+                (activeScene.lipsyncVideoUrl || activeScene.videoUrl || activeScene.imageUrl) ? (
+                <div
+                  className="relative overflow-hidden bg-black flex items-center justify-center"
+                  style={{
+                    aspectRatio: aspect === "9:16" ? "9 / 16" : aspect === "1:1" ? "1 / 1" : "16 / 9",
+                    maxHeight: "54vh",
+                    width: aspect === "9:16" ? "min(340px, 82vw)" : aspect === "1:1" ? "min(420px, 88vw)" : "min(680px, 92vw)",
+                  }}
+                >
+                  {activeScene.lipsyncVideoUrl || activeScene.videoUrl ? (
+                    <video
+                      key={activeScene.lipsyncVideoUrl || activeScene.videoUrl}
+                      src={activeScene.lipsyncVideoUrl || activeScene.videoUrl}
+                      controls
+                      autoPlay={isPlaying}
+                      loop
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={activeScene.imageUrl}
+                      alt={activeScene.title}
+                      onClick={togglePlay}
+                      className={`w-full h-full object-cover cursor-pointer transition-transform duration-[4000ms] ease-out ${isPlaying ? "scale-110" : "scale-100"}`}
+                    />
+                  )}
+                  {captionStyle !== "none" && (activeScene.subtitleText || activeScene.narration) && (
+                    <div className="pointer-events-none absolute inset-x-3 bottom-4 text-center">
+                      <span
+                        className="inline-block px-3 py-1 rounded-lg bg-black/55 text-white font-extrabold text-sm sm:text-base leading-snug"
+                        style={{ textShadow: "0 2px 6px rgba(0,0,0,0.95)" }}
+                      >
+                        {activeScene.subtitleText || activeScene.narration}
+                      </span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <canvas
@@ -855,13 +998,27 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
               <input value={activeScene.background} onChange={(e) => updateActive({ background: e.target.value })} className="studio-input text-xs" />
             </label>
 
-            <button
-              type="button"
-              onClick={() => speak(activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" "))}
-              className="studio-btn-secondary w-full text-xs py-1.5"
-            >
-              <Mic className="w-3.5 h-3.5" /> Preview Scene Voice
-            </button>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => speak(activeScene.subtitleText || activeScene.dialogues.map((d) => d.text).join(" "))}
+                className="studio-btn-secondary flex-1 text-xs py-1.5"
+              >
+                <Mic className="w-3.5 h-3.5" /> Preview
+              </button>
+              <button
+                type="button"
+                disabled={genBusy !== null}
+                onClick={() => void generateSceneVoice()}
+                className="studio-btn-primary flex-1 text-xs py-1.5"
+              >
+                {genBusy === "voice" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mic className="w-3.5 h-3.5" />}
+                Save MP3 (₹0)
+              </button>
+            </div>
+            {activeScene.dialogues?.[0]?.audioUrl && (
+              <audio controls src={activeScene.dialogues[0].audioUrl} className="w-full h-8" />
+            )}
 
             {activeScene.diagramInstructions && activeScene.diagramInstructions.length > 0 && (
               <div className="rounded-xl border border-cyan-500/30 bg-cyan-950/20 p-2.5 space-y-1">
