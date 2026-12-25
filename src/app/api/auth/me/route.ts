@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET() {
-  const configured = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const configured = Boolean(url && anonKey);
 
   if (!configured) {
     return NextResponse.json({
@@ -30,6 +30,7 @@ export async function GET() {
 
   return NextResponse.json({
     configured: true,
+    publicConfig: { url, anonKey },
     user: user
       ? {
           id: user.id,

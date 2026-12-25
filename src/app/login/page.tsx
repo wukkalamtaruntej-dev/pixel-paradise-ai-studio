@@ -57,6 +57,7 @@ function LoginForm() {
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [publicConfig, setPublicConfig] = useState<{ url: string; anonKey: string } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
@@ -70,6 +71,9 @@ function LoginForm() {
       .then((r) => r.json())
       .then((d) => {
         setConfigured(Boolean(d.configured));
+        if (d.publicConfig?.url && d.publicConfig?.anonKey) {
+          setPublicConfig(d.publicConfig);
+        }
         if (d.user) router.replace(nextPath);
       })
       .catch(() => setConfigured(false));
@@ -81,10 +85,10 @@ function LoginForm() {
   }
 
   function requireSupabase() {
-    const supabase = createSupabaseBrowserClient();
+    const supabase = createSupabaseBrowserClient(publicConfig?.url, publicConfig?.anonKey);
     if (!supabase) {
       setError(
-        "Supabase Auth is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local, or continue in ₹0 Demo Mode."
+        "Login isn't connected on this server yet — click \"Open Studio (No Login Needed)\" right above to start making videos immediately! To turn on Google/Email login, add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in Render → Environment."
       );
       return null;
     }
@@ -245,17 +249,28 @@ function LoginForm() {
           {configured === false && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-500/40 bg-amber-950/35 px-3.5 py-3 text-xs text-amber-100 flex items-start gap-2.5"
+              className="rounded-xl border border-amber-500/40 bg-amber-950/35 px-3.5 py-3 text-xs text-amber-100 space-y-2.5"
             >
-              <AlertTriangle className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
-              <div className="space-y-1">
-                <div className="font-semibold text-amber-200">Supabase Auth Needs Configuration</div>
-                <p className="leading-relaxed text-amber-100/90">
-                  Add <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to{" "}
-                  <code className="font-mono">.env.local</code> to activate Google, GitHub, Email &amp; Magic Link login — or continue straight into ₹0 Local Demo Mode below.
-                </p>
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <div className="font-semibold text-amber-200">Sign-in isn&apos;t connected yet — no login required!</div>
+                  <p className="leading-relaxed text-amber-100/90">
+                    You can use the full studio right now without signing in. To enable Google, GitHub, and Email login on Render, add{" "}
+                    <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+                    <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in{" "}
+                    <strong>Render → Environment</strong> and redeploy.
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={enterDemoMode}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-[#050814] bg-gradient-to-r from-cyan-300 to-violet-300 hover:opacity-95 transition"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Open Studio (No Login Needed)
+              </button>
             </div>
           )}
 
