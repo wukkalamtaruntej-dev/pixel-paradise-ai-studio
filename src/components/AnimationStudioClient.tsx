@@ -408,21 +408,51 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       });
       const data = await res.json();
       if (res.status === 503 && data.status === "needs_configuration") {
-        flash(`Needs config: set ${(data.envVars || []).join(" & ")} in Settings/Render.`);
+        flash(`Needs config: set ${(data.envVars || []).join(" & ")} in Render → Environment.`);
         return;
       }
       if (!res.ok) throw new Error(data.error || `Failed to generate ${kind}.`);
       if (data.project) setProject(data.project);
-      flash(
-        kind === "image"
-          ? data.notice || `Generated 3D scene frame (${data.provider || "image"})!`
-          : `Submitted 3D video job (${data.job?.id})!`
-      );
+      if (kind === "video" && data.job?.id) {
+        flash(`3D video job queued (${data.job.id}) — checking status automatically...`);
+        void pollMediaJob(data.job.id, "video");
+      } else {
+        flash(data.notice || `Generated 3D scene frame (${data.provider || "image"})!`);
+      }
     } catch (err) {
       flash(err instanceof Error ? err.message : "Generation failed.");
     } finally {
       setGenBusy(null);
     }
+  };
+
+  const pollMediaJob = async (jobId: string, kind: "video" | "lipsync") => {
+    const label = kind === "lipsync" ? "Lip-sync" : "3D video";
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 4000));
+      try {
+        const res = await fetch(`/api/videos/${jobId}`, { cache: "no-store" });
+        if (!res.ok) continue;
+        const d = await res.json();
+        const st = d.job?.status;
+        if (st === "completed") {
+          await load();
+          flash(`${label} finished! Attached to your scene.`);
+          return;
+        }
+        if (st === "failed") {
+          flash(`${label} failed: ${d.job?.errorMessage || "provider error"}`);
+          return;
+        }
+        if (d.pollWarning) {
+          flash(`${label} poll warning: ${d.pollWarning}`);
+          return;
+        }
+      } catch {
+        // Keep polling on transient network blips
+      }
+    }
+    flash(`${label} job is still processing (${jobId}). Reopen in a minute to check status.`);
   };
 
   const generateSceneVoice = async () => {
@@ -480,11 +510,16 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       });
       const data = await res.json();
       if (res.status === 503 && data.status === "needs_configuration") {
-        flash("Needs config: set LIPSYNC_API_KEY & LIPSYNC_MODEL (e.g. sync/lipsync-2) in Render Environment.");
+        flash("Needs config: set LIPSYNC_API_KEY & LIPSYNC_MODEL (e.g. sync/lipsync-2) in Render → Environment.");
         return;
       }
       if (!res.ok) throw new Error(data.error || "Lip-sync job failed.");
-      flash(`Lip-sync job queued (${data.job?.id || "ok"})! Check Pipeline Status.`);
+      if (data.job?.id) {
+        flash(`Lip-sync job queued (${data.job.id}) — checking status automatically...`);
+        void pollMediaJob(data.job.id, "lipsync");
+      } else {
+        flash("Lip-sync job queued!");
+      }
     } catch (err) {
       flash(err instanceof Error ? err.message : "Lip-sync request failed.");
     } finally {
@@ -497,11 +532,18 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     setGenBusy("all");
     let latestProject = project;
     let imgOk = 0;
+    let imgFail = 0;
+    let lastImgErr = "";
     let voiceOk = 0;
+    let usedPollinations = false;
     try {
       for (let i = 0; i < latestProject.scenes.length; i++) {
         const sc = latestProject.scenes[i];
         if (!sc.imageUrl && !sc.videoUrl && !sc.lipsyncVideoUrl) {
+          if (usedPollinations && i > 0) {
+            flash(`Waiting ~45s free image cooldown before scene ${i + 1}/${latestProject.scenes.length}...`);
+            await new Promise((r) => setTimeout(r, 46000));
+          }
           flash(`Generating free frame ${i + 1}/${latestProject.scenes.length}...`);
           const res = await fetch("/api/images", {
             method: "POST",
@@ -515,10 +557,14 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
               characterIds: sc.characterIds || [],
             }),
           });
+          const d = await res.json().catch(() => ({}));
           if (res.ok) {
-            const d = await res.json();
             if (d.project) latestProject = d.project;
+            if (d.provider === "pollinations-free") usedPollinations = true;
             imgOk++;
+          } else {
+            imgFail++;
+            lastImgErr = d.error || `HTTP ${res.status}`;
           }
         }
         const dlg = sc.dialogues?.[0];
@@ -543,7 +589,13 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         }
         setProject(latestProject);
       }
-      flash(`Done! Generated ${imgOk} free frame(s) & ${voiceOk} free MP3 voice(s). Click Export MP4!`);
+      if (imgFail > 0 && imgOk === 0) {
+        flash(`Generated ${voiceOk} voice(s), but image generation failed: ${lastImgErr}`);
+      } else if (imgFail > 0) {
+        flash(`Generated ${imgOk} frame(s), ${voiceOk} voice(s) (${imgFail} frame failed: ${lastImgErr}).`);
+      } else {
+        flash(`Done! Generated ${imgOk} free frame(s) & ${voiceOk} free MP3 voice(s). Click Export MP4!`);
+      }
     } catch (err) {
       flash(err instanceof Error ? err.message : "Batch free generation failed.");
     } finally {

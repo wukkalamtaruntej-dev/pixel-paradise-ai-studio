@@ -30,14 +30,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Generate voice audio for this dialogue line first." }, { status: 400 });
     }
 
-    const vPath = resolveAssetUrlToLocalPath(scene.videoUrl);
-    const aPath = resolveAssetUrlToLocalPath(dlg.audioUrl);
-    if (!vPath || !aPath) {
-      return NextResponse.json({ error: "Video or audio asset file could not be read." }, { status: 400 });
+    if (!process.env.LIPSYNC_API_KEY || !process.env.LIPSYNC_MODEL) {
+      throw new NeedsConfigurationError(
+        "AI Lip-Sync",
+        ["LIPSYNC_API_KEY", "LIPSYNC_MODEL"],
+        "Lip-sync needs configuration. Set LIPSYNC_API_KEY and LIPSYNC_MODEL (e.g. sync/lipsync-2) in Render → Environment. Note: many lip-sync models target human faces; test one short cartoon clip first."
+      );
     }
 
+    const vPath = resolveAssetUrlToLocalPath(scene.videoUrl);
+    const aPath = resolveAssetUrlToLocalPath(dlg.audioUrl);
+    if (!vPath || !aPath || !fs.existsSync(vPath) || !fs.existsSync(aPath)) {
+      return NextResponse.json({ error: "Video or audio asset file could not be read from disk." }, { status: 400 });
+    }
+
+    const lowerV = vPath.toLowerCase();
+    const videoMime = lowerV.endsWith(".webm")
+      ? "video/webm"
+      : lowerV.endsWith(".mov")
+        ? "video/quicktime"
+        : "video/mp4";
+
     const sub = await submitLipSyncJob({
-      videoDataUrl: `data:video/mp4;base64,${fs.readFileSync(vPath).toString("base64")}`,
+      videoDataUrl: `data:${videoMime};base64,${fs.readFileSync(vPath).toString("base64")}`,
       audioDataUrl: `data:audio/mpeg;base64,${fs.readFileSync(aPath).toString("base64")}`,
       durationSec: scene.durationSec,
     });

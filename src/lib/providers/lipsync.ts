@@ -1,4 +1,5 @@
 import { NeedsConfigurationError } from "./llm";
+import type { VideoJobPollResult } from "./video";
 
 export interface LipSyncJobSubmission {
   provider: string;
@@ -17,7 +18,7 @@ export async function submitLipSyncJob(params: {
     throw new NeedsConfigurationError(
       "AI Lip-Sync",
       ["LIPSYNC_API_KEY", "LIPSYNC_MODEL"],
-      "Lip-sync needs configuration. Set LIPSYNC_API_KEY and LIPSYNC_MODEL in .env.local. Note: many lip-sync models target human faces; test one short cartoon clip first."
+      "Lip-sync needs configuration. Set LIPSYNC_API_KEY and LIPSYNC_MODEL (e.g. sync/lipsync-2) in Render → Environment. Note: many lip-sync models target human faces; test one short cartoon clip first."
     );
   }
 
@@ -53,4 +54,27 @@ export async function submitLipSyncJob(params: {
     providerJobId: data.id,
     estimatedCostUsd: Number((rate * params.durationSec).toFixed(4)),
   };
+}
+
+export async function pollLipSyncJob(providerJobId: string): Promise<VideoJobPollResult> {
+  const apiKey = process.env.LIPSYNC_API_KEY;
+  if (!apiKey) {
+    throw new NeedsConfigurationError("AI Lip-Sync", ["LIPSYNC_API_KEY"]);
+  }
+  const res = await fetch(
+    `https://api.replicate.com/v1/predictions/${encodeURIComponent(providerJobId)}`,
+    { headers: { Authorization: `Bearer ${apiKey}` } }
+  );
+  if (!res.ok) {
+    return { status: "failed", errorMessage: `Lip-sync poll failed with HTTP ${res.status}` };
+  }
+  const data = await res.json();
+  if (data.status === "succeeded") {
+    const out = Array.isArray(data.output) ? data.output[0] : data.output;
+    return { status: "completed", outputUrl: typeof out === "string" ? out : undefined };
+  }
+  if (data.status === "failed" || data.status === "canceled") {
+    return { status: "failed", errorMessage: data.error || "Lip-sync job failed." };
+  }
+  return { status: data.status === "processing" ? "processing" : "queued" };
 }

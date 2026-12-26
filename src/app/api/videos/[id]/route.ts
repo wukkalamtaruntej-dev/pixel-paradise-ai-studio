@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { canAccessProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
+import { pollLipSyncJob } from "@/lib/providers/lipsync";
 import { pollVideoJob } from "@/lib/providers/video";
 import { saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
@@ -18,7 +19,10 @@ export async function GET(
 
   if ((job.status === "queued" || job.status === "processing") && job.providerJobId) {
     try {
-      const polled = await pollVideoJob(job.providerJobId);
+      const polled =
+        job.kind === "lipsync"
+          ? await pollLipSyncJob(job.providerJobId)
+          : await pollVideoJob(job.providerJobId);
       job.status = polled.status;
       job.updatedAt = new Date().toISOString();
       if (polled.status === "completed" && polled.outputUrl) {

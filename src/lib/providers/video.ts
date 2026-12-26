@@ -41,7 +41,7 @@ export async function submitVideoJob(params: {
     throw new NeedsConfigurationError(
       "AI Video Generator",
       ["VIDEO_API_KEY", "VIDEO_MODEL"],
-      "AI video generation needs configuration. Set VIDEO_API_KEY and VIDEO_MODEL in .env.local, or import MP4/WebM clips manually (₹0)."
+      "AI video generation needs configuration. Set VIDEO_API_KEY and VIDEO_MODEL (e.g. wan-video/wan-2.6-i2v) in Render → Environment, or import MP4/WebM clips manually (₹0)."
     );
   }
 

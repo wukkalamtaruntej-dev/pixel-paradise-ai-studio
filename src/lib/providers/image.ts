@@ -78,7 +78,13 @@ async function generateWithPollinations(params: {
   variations: number;
 }): Promise<ImageGenerationResult> {
   const { width, height } = getPollinationsDims(params.aspectRatio);
-  const compactPrompt = params.prompt.replace(/\s+/g, " ").trim().slice(0, 900);
+  // Keep prompt crisp & focused: strip long "Avoid: ..." walls that confuse free text-to-image URL models
+  const basePrompt = params.prompt.split(/\bAvoid:\s*/i)[0].replace(/\s+/g, " ").trim();
+  const compactPrompt = (
+    basePrompt.length > 720
+      ? `${basePrompt.slice(0, 660).trim()}, family-friendly, clean wholesome 3D animation`
+      : basePrompt
+  );
   const images: Array<{ buffer: Buffer; mimeType: string }> = [];
 
   for (let i = 0; i < params.variations; i++) {
@@ -86,22 +92,65 @@ async function generateWithPollinations(params: {
     const url =
       `https://image.pollinations.ai/prompt/${encodeURIComponent(compactPrompt)}` +
       `?width=${width}&height=${height}&seed=${seed}&nologo=true`;
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(45000),
-      headers: { "User-Agent": "PixelParadiseAIStudio/1.0" },
-    });
-    if (!res.ok) {
-      throw new Error(`Free Pollinations image server returned HTTP ${res.status}. Try again in a few seconds.`);
+
+    let lastErr = "Free Pollinations image server is busy. Please try again in a few seconds.";
+    let fetched: { buffer: Buffer; mimeType: string } | null = null;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(60000),
+        headers: { "User-Agent": "PixelParadiseAIStudio/1.0" },
+      });
+
+      if (res.status === 402 || res.status === 429 || res.status === 503 || res.status === 504) {
+        const retryHdr = Number(res.headers.get("retry-after") || "0");
+        const bodyTxt = await res.text().catch(() => "");
+        if (attempt === 0) {
+          const waitSec =
+            res.status === 402 || res.status === 429
+              ? retryHdr || 45
+              : 4;
+          if (waitSec <= 25) {
+            await new Promise((r) => setTimeout(r, Math.max(3, waitSec) * 1000));
+            continue;
+          }
+        }
+        if (res.status === 402 || bodyTxt.includes("FREE_LIMIT")) {
+          lastErr =
+            `Free Pollinations limit reached (1 image every 45 seconds per network). Wait ~${retryHdr || 45}s and retry, or add free CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN in Render for fast watermark-free FLUX images.`;
+        } else {
+          lastErr = `Free Pollinations image server returned HTTP ${res.status}. Try again in a few seconds.`;
+        }
+        break;
+      }
+
+      if (!res.ok) {
+        lastErr = `Free Pollinations image server returned HTTP ${res.status}. Try again in a few seconds.`;
+        break;
+      }
+
+      const mimeType = res.headers.get("content-type") || "image/jpeg";
+      if (!mimeType.startsWith("image/")) {
+        lastErr = "Free Pollinations returned a non-image response (rate limit). Try again shortly.";
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 4000));
+          continue;
+        }
+        break;
+      }
+      const buffer = Buffer.from(await res.arrayBuffer());
+      if (buffer.length < 1024) {
+        lastErr = "Free Pollinations returned an empty image.";
+        break;
+      }
+      fetched = { buffer, mimeType };
+      break;
     }
-    const mimeType = res.headers.get("content-type") || "image/jpeg";
-    if (!mimeType.startsWith("image/")) {
-      throw new Error("Free Pollinations returned a non-image response (rate limit). Try again shortly.");
+
+    if (!fetched) {
+      throw new Error(lastErr);
     }
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length < 1024) {
-      throw new Error("Free Pollinations returned an empty image.");
-    }
-    images.push({ buffer, mimeType });
+    images.push(fetched);
   }
 
   return {
@@ -111,7 +160,7 @@ async function generateWithPollinations(params: {
     estimatedCostUsd: 0,
     supportsReferences: false,
     notice:
-      "Generated via free Pollinations.ai (₹0, no card; small corner watermark & no reference-image lock). Add Cloudflare Workers AI (free, no watermark) or Gemini IMAGE_API_KEY for higher consistency.",
+      "Generated via free Pollinations.ai (₹0, no card; 1 image / 45s limit & small corner watermark). Add free Cloudflare Workers AI (CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN) for fast, watermark-free FLUX 3D images.",
   };
 }
 
