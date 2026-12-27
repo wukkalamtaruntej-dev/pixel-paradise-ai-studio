@@ -100,12 +100,16 @@ export async function checkComfyUI(overrideUrl?: string): Promise<ComfyHealthSta
         : "ComfyUI GPU server reachable.",
     };
   } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : "";
+    const isOffline = /fetch failed|ENOTFOUND|ECONNREFUSED|timeout|abort/i.test(rawMsg);
     return {
       configured: true,
       reachable: false,
       baseUrl,
       source: cfg.source,
-      note: `Could not reach ${baseUrl}: ${err instanceof Error ? err.message : "network error"}. Check that Colab Step 5 is running.`,
+      note: isOffline
+        ? "That Colab link is turned off or old. Go to Colab, click Runtime → Run all, and paste the brand-new blue link."
+        : `Could not reach ${baseUrl}: ${rawMsg || "network error"}.`,
     };
   }
 }
@@ -119,17 +123,33 @@ export async function queueComfyWorkflow(
     throw new NeedsConfigurationError(
       "Free Colab GPU (ComfyUI)",
       ["COMFYUI_BASE_URL"],
-      "Connect your free Colab GPU link in Studio or Settings → Free Colab GPU first."
+      "Connect your free Colab GPU link first."
     );
   }
-  const res = await fetch(`${baseUrl}/prompt`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt: workflow }),
-    signal: AbortSignal.timeout(20000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/prompt`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: workflow }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new NeedsConfigurationError(
+      "Free Colab GPU (ComfyUI)",
+      ["COMFYUI_BASE_URL"],
+      "Your Colab GPU link went offline. Click Runtime → Run all in Colab and paste the fresh blue link."
+    );
+  }
   if (!res.ok) {
     const txt = await res.text().catch(() => "");
+    if (res.status === 502 || res.status === 503 || res.status === 530 || res.status === 404) {
+      throw new NeedsConfigurationError(
+        "Free Colab GPU (ComfyUI)",
+        ["COMFYUI_BASE_URL"],
+        "Your Colab GPU link expired or stopped. Click Runtime → Run all in Colab and paste the fresh blue link."
+      );
+    }
     throw new Error(`ComfyUI returned HTTP ${res.status}: ${txt.slice(0, 240)}`);
   }
   const data = await res.json();

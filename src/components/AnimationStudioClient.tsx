@@ -1092,7 +1092,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                     >
                       {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (
                         <span
-                          className={`inline-block w-2 h-2 rounded-full ${gpuWorker?.configured ? "bg-emerald-400" : "bg-amber-400"}`}
+                          className={`inline-block w-2 h-2 rounded-full ${gpuWorker?.reachable ? "bg-emerald-400" : "bg-amber-400"}`}
                         />
                       )}
                       Generate 3D Video (Free GPU)
@@ -1103,7 +1103,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                         onClick={() => setShowGpuModal(true)}
                         className="studio-btn-secondary py-1.5 px-3 text-xs border-emerald-500/40 text-emerald-200"
                       >
-                        {gpuWorker.configured ? "GPU Link ✓" : "Connect Free GPU"}
+                        {gpuWorker.reachable ? "GPU Online ✓" : "Connect Free GPU"}
                       </button>
                     )}
                     <button
