@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { canAccessProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
+import { pollComfyVideoJob } from "@/lib/providers/comfyui";
 import { pollLipSyncJob } from "@/lib/providers/lipsync";
 import { pollVideoJob } from "@/lib/providers/video";
 import { saveUploadedFile } from "@/lib/storage";
@@ -22,7 +23,9 @@ export async function GET(
       const polled =
         job.kind === "lipsync"
           ? await pollLipSyncJob(job.providerJobId)
-          : await pollVideoJob(job.providerJobId);
+          : job.provider === "comfyui-colab-wan22"
+            ? await pollComfyVideoJob(job.providerJobId)
+            : await pollVideoJob(job.providerJobId);
       job.status = polled.status;
       job.updatedAt = new Date().toISOString();
       if (polled.status === "completed" && polled.outputUrl) {

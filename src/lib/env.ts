@@ -1,3 +1,5 @@
+import { getEffectiveComfyConfig } from "@/lib/providers/comfyui";
+
 export interface ProviderStatus {
   capability: "llm" | "image" | "video" | "comfyui" | "tts" | "lipsync" | "supabase" | "ffmpeg";
   label: string;
@@ -14,6 +16,7 @@ export function getProviderStatuses(): ProviderStatus[] {
   const supabaseOk = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
+  const comfy = getEffectiveComfyConfig();
   return [
     {
       capability: "ffmpeg",
@@ -37,14 +40,16 @@ export function getProviderStatuses(): ProviderStatus[] {
     },
     {
       capability: "comfyui",
-      label: "Self-Hosted ComfyUI Endpoint (GPU)",
-      provider: "comfyui",
-      configured: Boolean(process.env.COMFYUI_BASE_URL),
+      label: "Free Colab GPU Worker (ComfyUI + Wan 2.2 5B)",
+      provider: comfy.source === "app_settings" ? "colab-trycloudflare" : "comfyui",
+      configured: Boolean(comfy.baseUrl),
       requiresGpu: true,
-      model: process.env.COMFYUI_IMAGE_WORKFLOW_ID || process.env.COMFYUI_VIDEO_WORKFLOW_ID || undefined,
-      envVars: ["COMFYUI_BASE_URL", "COMFYUI_IMAGE_WORKFLOW_ID", "COMFYUI_VIDEO_WORKFLOW_ID"],
-      costNote: "Requires your own local/cloud GPU. Render free hosting does NOT provide a GPU.",
-      freeOption: "Use the CPU-friendly 2D Scripted Animation Engine for talking characters & educational diagrams (₹0).",
+      model: comfy.baseUrl ? "wan2.2_ti2v_5B_fp16" : undefined,
+      envVars: ["COMFYUI_BASE_URL"],
+      costNote: comfy.baseUrl
+        ? `₹0 — Connected (${comfy.source === "app_settings" ? "saved in app" : "env var"}). Renders 3D videos straight into your scenes!`
+        : "Paste your Colab trycloudflare.com link in the Free Colab GPU box above — no Render redeploy needed.",
+      freeOption: "100% free on Google Colab T4 GPU (₹0, no card). Remember to reconnect when a Colab session restarts.",
     },
     {
       capability: "image",

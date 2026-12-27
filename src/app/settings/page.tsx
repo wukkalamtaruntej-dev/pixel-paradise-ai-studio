@@ -44,6 +44,70 @@ export default function SettingsPage() {
     projectsCount: 0,
     usersCount: 0,
   });
+  const [gpuUrlInput, setGpuUrlInput] = useState("");
+  const [gpuStatus, setGpuStatus] = useState<{
+    configured: boolean;
+    reachable: boolean;
+    baseUrl?: string;
+    gpuName?: string;
+    vramGb?: number;
+    note?: string;
+    colabNotebookUrl?: string;
+  } | null>(null);
+  const [gpuBusy, setGpuBusy] = useState(false);
+  const [gpuMsg, setGpuMsg] = useState("");
+
+  const loadWorker = async () => {
+    try {
+      const r = await fetch("/api/settings/worker", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      setGpuStatus(d);
+      if (d.baseUrl) setGpuUrlInput(d.baseUrl);
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  const connectFreeGpu = async () => {
+    if (!gpuUrlInput.trim()) return;
+    setGpuBusy(true);
+    setGpuMsg("");
+    try {
+      const r = await fetch("/api/settings/worker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: gpuUrlInput.trim() }),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        setGpuMsg(`❌ ${d.error || "Could not connect to Colab GPU."}`);
+        return;
+      }
+      setGpuStatus(d);
+      setGpuMsg(`✅ Connected! ${d.note || "Free GPU ready for 3D video generation."}`);
+      await loadSettings();
+    } catch {
+      setGpuMsg("❌ Network error while testing the Colab link.");
+    } finally {
+      setGpuBusy(false);
+    }
+  };
+
+  const disconnectFreeGpu = async () => {
+    setGpuBusy(true);
+    setGpuMsg("");
+    try {
+      const r = await fetch("/api/settings/worker", { method: "DELETE" });
+      const d = await r.json();
+      setGpuUrlInput("");
+      setGpuMsg(d.note || "Disconnected.");
+      await loadWorker();
+      await loadSettings();
+    } finally {
+      setGpuBusy(false);
+    }
+  };
 
   const loadSettings = async () => {
     setLoading(true);
@@ -62,6 +126,7 @@ export default function SettingsPage() {
         d.summary || { totalCalls: 0, totalCostUsd: 0, projectsCount: 0, usersCount: 0 }
       );
       setForbidden(false);
+      void loadWorker();
     } catch {
       setForbidden(true);
     } finally {
@@ -160,6 +225,67 @@ export default function SettingsPage() {
             <DollarSign className="w-6 h-6 text-emerald-300" />
           </div>
         </div>
+
+        {/* Free Colab GPU Worker (Owner Only) */}
+        <section className="studio-card rounded-2xl p-5 space-y-3 border border-emerald-500/30 bg-emerald-950/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-white flex items-center gap-2">
+                ⚡ Free 3D Video GPU (Google Colab — ₹0)
+              </h2>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Paste the blue <code className="text-emerald-300">trycloudflare.com</code> link from Step 5 of Colab. Your Studio&apos;s{" "}
+                <strong>Generate 3D Video</strong> button will render real moving 3D clips automatically — no Render redeploy needed!
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusBadge
+                variant={gpuStatus?.reachable ? "ok" : "info"}
+                label={gpuStatus?.reachable ? `Connected${gpuStatus.gpuName ? ` · ${gpuStatus.gpuName}` : ""}` : "Not Connected"}
+              />
+              <a
+                href={gpuStatus?.colabNotebookUrl || "https://colab.research.google.com/github/wukkalamtaruntej-dev/pixel-paradise-ai-studio/blob/main/notebooks/pixel_paradise_free_3d_colab.ipynb"}
+                target="_blank"
+                rel="noreferrer"
+                className="studio-btn-secondary text-xs py-1.5 px-3"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Open Colab
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="url"
+              value={gpuUrlInput}
+              onChange={(e) => setGpuUrlInput(e.target.value)}
+              placeholder="https://something-random.trycloudflare.com"
+              className="studio-input flex-1 text-xs font-mono"
+            />
+            <button
+              type="button"
+              disabled={gpuBusy || !gpuUrlInput.trim()}
+              onClick={() => void connectFreeGpu()}
+              className="studio-btn-primary text-xs py-2 px-4 whitespace-nowrap"
+            >
+              {gpuBusy ? "Checking..." : "Test & Connect"}
+            </button>
+            {gpuStatus?.configured && (
+              <button
+                type="button"
+                disabled={gpuBusy}
+                onClick={() => void disconnectFreeGpu()}
+                className="studio-btn-secondary text-xs py-2 px-3 whitespace-nowrap"
+              >
+                Disconnect
+              </button>
+            )}
+          </div>
+
+          {(gpuMsg || gpuStatus?.note) && (
+            <p className="text-xs text-slate-300">{gpuMsg || gpuStatus?.note}</p>
+          )}
+        </section>
 
         {/* All Users' Projects (Owner Only) */}
         <section className="studio-card rounded-2xl p-5 space-y-3">

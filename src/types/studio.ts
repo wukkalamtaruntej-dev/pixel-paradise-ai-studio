@@ -434,6 +434,12 @@ export interface Project {
   updatedAt: string;
 }
 
+export interface WorkerConfig {
+  comfyuiUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface StudioDatabase {
   projects: Project[];
   characters: Character[];
@@ -441,4 +447,5 @@ export interface StudioDatabase {
   mediaJobs: MediaJob[];
   exportJobs: ExportJob[];
   apiUsage: ApiUsageEntry[];
+  workerConfig?: WorkerConfig;
 }

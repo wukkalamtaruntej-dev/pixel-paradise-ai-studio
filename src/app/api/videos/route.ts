@@ -1,5 +1,6 @@
 import fs from "fs";
 import { NextResponse } from "next/server";
+import { getEffectiveComfyConfig, submitComfyWanVideoJob } from "@/lib/providers/comfyui";
 import { NeedsConfigurationError } from "@/lib/providers/llm";
 import { submitVideoJob } from "@/lib/providers/video";
 import { videoGenerateSchema } from "@/lib/schemas";
@@ -27,35 +28,52 @@ export async function POST(req: Request) {
     if (!canModifyProject(actor, project)) return projectForbiddenResponse();
 
     let imageDataUrl: string | undefined;
+    let imageBuffer: Buffer | undefined;
+    let imageMime: string | undefined;
     if (parsed.data.useSceneImage && scene.imageUrl) {
       const p = resolveAssetUrlToLocalPath(scene.imageUrl);
       if (p && fs.existsSync(p)) {
-        const mime = p.endsWith(".png") ? "image/png" : "image/jpeg";
-        imageDataUrl = `data:${mime};base64,${fs.readFileSync(p).toString("base64")}`;
+        imageMime = p.endsWith(".png") ? "image/png" : "image/jpeg";
+        imageBuffer = fs.readFileSync(p);
+        imageDataUrl = `data:${imageMime};base64,${imageBuffer.toString("base64")}`;
       }
     }
 
     // Build provider prompt directly from the project's dynamic production plan (NOT a hardcoded generic string!)
     const vd = project.visualDirection;
     const env = project.environments?.find((e) => e.id === scene.environmentId);
-    const fullPrompt = [
+    const positivePrompt = [
       parsed.data.prompt?.trim() || scene.animationPrompt || scene.description,
       vd ? `Style: ${vd.style}. Lighting: ${vd.lighting}. Materials: ${vd.materialDirection}.` : "",
       env ? `Environment: ${env.name} (${env.atmosphere}).` : "",
       scene.shotType ? `Shot: ${scene.shotType}. Camera: ${scene.cameraDirection}.` : `Camera: ${scene.cameraDirection}.`,
       scene.continuityNotes ? `Continuity: ${scene.continuityNotes}` : "",
       SAFE_PROMPT_SUFFIX,
-      `Avoid: ${SAFE_NEGATIVE_PROMPT}`,
     ]
       .filter(Boolean)
       .join(" ");
 
-    const sub = await submitVideoJob({
-      prompt: fullPrompt,
-      imageDataUrl,
-      durationSec: parsed.data.durationSec,
-      aspectRatio: project.aspectRatio,
-    });
+    const negativePrompt = [scene.negativePrompt, SAFE_NEGATIVE_PROMPT].filter(Boolean).join(", ");
+    const fullPrompt = `${positivePrompt} Avoid: ${negativePrompt}`;
+
+    const comfy = getEffectiveComfyConfig();
+    const useComfy = Boolean(comfy.baseUrl);
+
+    const sub = useComfy
+      ? await submitComfyWanVideoJob({
+          prompt: positivePrompt,
+          negativePrompt,
+          aspectRatio: project.aspectRatio,
+          durationSec: parsed.data.durationSec,
+          startImageBuffer: imageBuffer,
+          startImageMime: imageMime,
+        })
+      : await submitVideoJob({
+          prompt: fullPrompt,
+          imageDataUrl,
+          durationSec: parsed.data.durationSec,
+          aspectRatio: project.aspectRatio,
+        });
 
     const now = new Date().toISOString();
     const job = {
@@ -76,10 +94,11 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         job,
-        promptUsed: fullPrompt,
-        consistencyNote: imageDataUrl
-          ? "Using scene image conditioning for stronger visual consistency."
-          : "Text-to-video without a conditioning image: exact character consistency across shots cannot be guaranteed.",
+        promptUsed: positivePrompt,
+        freeGpu: useComfy,
+        consistencyNote: imageBuffer
+          ? "Using your scene's 3D starting frame for stronger visual consistency."
+          : "Text-to-video without a starting frame: generate a frame first if you want tighter visual consistency.",
       },
       { status: 202 }
     );

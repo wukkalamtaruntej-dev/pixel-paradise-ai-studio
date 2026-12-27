@@ -64,6 +64,18 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [lipLevelUi, setLipLevelUi] = useState(0);
+  const [gpuWorker, setGpuWorker] = useState<{
+    isOwner?: boolean;
+    configured: boolean;
+    reachable?: boolean;
+    baseUrl?: string;
+    gpuName?: string;
+    colabNotebookUrl?: string;
+  } | null>(null);
+  const [showGpuModal, setShowGpuModal] = useState(false);
+  const [gpuUrlInput, setGpuUrlInput] = useState("");
+  const [gpuBusy, setGpuBusy] = useState(false);
+  const [gpuMsg, setGpuMsg] = useState("");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaCache = useRef<Record<string, HTMLImageElement | HTMLVideoElement>>({});
@@ -93,9 +105,22 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     }
   }, [projectId]);
 
+  const loadGpuWorker = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings/worker", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setGpuWorker(data);
+      if (data.baseUrl) setGpuUrlInput(data.baseUrl);
+    } catch {
+      // ignore transient error
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadGpuWorker();
+  }, [load, loadGpuWorker]);
 
   const scenes = project?.scenes || [];
   const characters = project?.projectCharacters || [];
@@ -408,14 +433,27 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       });
       const data = await res.json();
       if (res.status === 503 && data.status === "needs_configuration") {
-        flash(`Needs config: set ${(data.envVars || []).join(" & ")} in Render → Environment.`);
+        if (kind === "video" && gpuWorker?.isOwner) {
+          setShowGpuModal(true);
+          flash("Paste your free Colab trycloudflare.com link to generate 3D videos!");
+        } else {
+          flash(
+            kind === "video"
+              ? "Free 3D GPU is currently offline. Upload an MP4 via Clip/Img or ask the owner to connect Colab."
+              : `Needs config: set ${(data.envVars || []).join(" & ")} in Render → Environment.`
+          );
+        }
         return;
       }
       if (!res.ok) throw new Error(data.error || `Failed to generate ${kind}.`);
       if (data.project) setProject(data.project);
       if (kind === "video" && data.job?.id) {
-        flash(`3D video job queued (${data.job.id}) — checking status automatically...`);
-        void pollMediaJob(data.job.id, "video");
+        flash(
+          data.freeGpu
+            ? "Sent to your free Colab T4 GPU (Wan 2.2 5B)! Takes ~10–15 min — it will auto-attach when done."
+            : `3D video job queued (${data.job.id}) — checking status automatically...`
+        );
+        void pollMediaJob(data.job.id, "video", Boolean(data.freeGpu));
       } else {
         flash(data.notice || `Generated 3D scene frame (${data.provider || "image"})!`);
       }
@@ -426,10 +464,12 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     }
   };
 
-  const pollMediaJob = async (jobId: string, kind: "video" | "lipsync") => {
-    const label = kind === "lipsync" ? "Lip-sync" : "3D video";
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 4000));
+  const pollMediaJob = async (jobId: string, kind: "video" | "lipsync", isFreeGpu = false) => {
+    const label = kind === "lipsync" ? "Lip-sync" : isFreeGpu ? "Free GPU 3D video" : "3D video";
+    const maxAttempts = isFreeGpu ? 180 : 60;
+    const waitMs = isFreeGpu ? 8000 : 4000;
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise((r) => setTimeout(r, waitMs));
       try {
         const res = await fetch(`/api/videos/${jobId}`, { cache: "no-store" });
         if (!res.ok) continue;
@@ -437,14 +477,14 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         const st = d.job?.status;
         if (st === "completed") {
           await load();
-          flash(`${label} finished! Attached to your scene.`);
+          flash(`${label} finished! Attached directly to your scene.`);
           return;
         }
         if (st === "failed") {
           flash(`${label} failed: ${d.job?.errorMessage || "provider error"}`);
           return;
         }
-        if (d.pollWarning) {
+        if (d.pollWarning && !isFreeGpu) {
           flash(`${label} poll warning: ${d.pollWarning}`);
           return;
         }
@@ -453,6 +493,44 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       }
     }
     flash(`${label} job is still processing (${jobId}). Reopen in a minute to check status.`);
+  };
+
+  const connectFreeGpu = async () => {
+    if (!gpuUrlInput.trim()) return;
+    setGpuBusy(true);
+    setGpuMsg("");
+    try {
+      const res = await fetch("/api/settings/worker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: gpuUrlInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setGpuMsg(`❌ ${data.error || "Could not connect to Colab GPU."}`);
+        return;
+      }
+      setGpuWorker(data);
+      setGpuMsg(`✅ Connected! ${data.note || "Ready to generate 3D videos."}`);
+      flash("Free Colab GPU connected! Click Generate 3D Video now.");
+    } catch {
+      setGpuMsg("❌ Network error while checking that link.");
+    } finally {
+      setGpuBusy(false);
+    }
+  };
+
+  const disconnectFreeGpu = async () => {
+    setGpuBusy(true);
+    setGpuMsg("");
+    try {
+      await fetch("/api/settings/worker", { method: "DELETE" });
+      setGpuUrlInput("");
+      await loadGpuWorker();
+      setGpuMsg("Disconnected.");
+    } finally {
+      setGpuBusy(false);
+    }
   };
 
   const generateSceneVoice = async () => {
@@ -1012,9 +1090,22 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       onClick={() => void generateSceneAsset("video")}
                       className="studio-btn-secondary py-1.5 px-3 text-xs"
                     >
-                      {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                      Generate 3D Clip (Paid/GPU)
+                      {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (
+                        <span
+                          className={`inline-block w-2 h-2 rounded-full ${gpuWorker?.configured ? "bg-emerald-400" : "bg-amber-400"}`}
+                        />
+                      )}
+                      Generate 3D Video (Free GPU)
                     </button>
+                    {gpuWorker?.isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGpuModal(true)}
+                        className="studio-btn-secondary py-1.5 px-3 text-xs border-emerald-500/40 text-emerald-200"
+                      >
+                        {gpuWorker.configured ? "GPU Link ✓" : "Connect Free GPU"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={genBusy !== null}
@@ -1552,6 +1643,65 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {showGpuModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="studio-card rounded-2xl max-w-lg w-full p-5 space-y-3 border border-emerald-500/40">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-white text-base">⚡ Connect Free 3D Video GPU (Colab)</h3>
+                <p className="text-xs text-slate-300 mt-1">
+                  Paste the blue <code className="text-emerald-300">trycloudflare.com</code> link from Step 5 of Colab. Then click{" "}
+                  <strong>Generate 3D Video (Free GPU)</strong> right here in Studio!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGpuModal(false)}
+                className="text-slate-400 hover:text-white text-xs px-2 py-1"
+              >
+                Close
+              </button>
+            </div>
+            <input
+              type="url"
+              value={gpuUrlInput}
+              onChange={(e) => setGpuUrlInput(e.target.value)}
+              placeholder="https://something-random.trycloudflare.com"
+              className="studio-input text-xs font-mono"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={gpuBusy || !gpuUrlInput.trim()}
+                onClick={() => void connectFreeGpu()}
+                className="studio-btn-primary text-xs py-2 px-4"
+              >
+                {gpuBusy ? "Checking..." : "Test & Connect"}
+              </button>
+              <a
+                href={gpuWorker?.colabNotebookUrl || "https://colab.research.google.com/github/wukkalamtaruntej-dev/pixel-paradise-ai-studio/blob/main/notebooks/pixel_paradise_free_3d_colab.ipynb"}
+                target="_blank"
+                rel="noreferrer"
+                className="studio-btn-secondary text-xs py-2 px-3"
+              >
+                Open Colab Notebook ↗
+              </a>
+              {gpuWorker?.configured && (
+                <button
+                  type="button"
+                  disabled={gpuBusy}
+                  onClick={() => void disconnectFreeGpu()}
+                  className="studio-btn-secondary text-xs py-2 px-3"
+                >
+                  Disconnect
+                </button>
+              )}
+            </div>
+            {gpuMsg && <p className="text-xs text-slate-200">{gpuMsg}</p>}
           </div>
         </div>
       )}
