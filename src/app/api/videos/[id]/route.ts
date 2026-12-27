@@ -29,7 +29,7 @@ export async function GET(
       job.status = polled.status;
       job.updatedAt = new Date().toISOString();
       if (polled.status === "completed" && polled.outputUrl) {
-        const res = await fetch(polled.outputUrl);
+        const res = await fetch(polled.outputUrl, { signal: AbortSignal.timeout(60000) });
         if (res.ok) {
           const buf = Buffer.from(await res.arrayBuffer());
           const saved = await saveUploadedFile({
@@ -54,6 +54,9 @@ export async function GET(
             status: "success",
             createdAt: new Date().toISOString(),
           });
+        } else {
+          job.status = "failed";
+          job.errorMessage = `Video finished, but downloading the MP4 failed (HTTP ${res.status}).`;
         }
       } else if (polled.status === "failed") {
         job.errorMessage = polled.errorMessage;

@@ -265,7 +265,7 @@ export function buildWan22Ti2vWorkflow(params: {
         video: ["57", 0],
         filename_prefix: "video/pixel_paradise",
         format: "mp4",
-        codec: "auto",
+        "format.codec": "auto",
       },
     },
   };
