@@ -59,6 +59,13 @@ export async function runExportJob(exportJobId: string): Promise<void> {
 
     const { filePath, url } = getExportOutputPath(exportJobId);
     await concatSegments(segmentPaths, filePath);
+    try {
+      const mp4Buf = fs.readFileSync(filePath);
+      const { uploadCloudAsset } = await import("./supabase/persistence");
+      void uploadCloudAsset(`exports/${exportJobId}.mp4`, mp4Buf, "video/mp4");
+    } catch {
+      // keep local export even if cloud backup fails
+    }
 
     updateJob({ status: "completed", progress: 100, outputUrl: url });
     const cur = readDb();

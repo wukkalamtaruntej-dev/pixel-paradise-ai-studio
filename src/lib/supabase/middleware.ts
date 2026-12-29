@@ -73,6 +73,7 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/health") ||
+    pathname === "/api/settings/worker/sync" ||
     pathname.startsWith("/demo/") ||
     pathname === "/icon.svg";
 

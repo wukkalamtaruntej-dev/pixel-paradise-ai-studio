@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import crypto from "crypto";
 import type { Character, Project, StudioDatabase } from "@/types/studio";
+import { scheduleCloudStoreSync } from "@/lib/supabase/persistence";
 
 const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "pixel-paradise-data")
@@ -261,6 +262,7 @@ export function writeDb(db: StudioDatabase): void {
   const tmp = `${STORE_PATH}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(db, null, 2), "utf8");
   fs.renameSync(tmp, STORE_PATH);
+  scheduleCloudStoreSync(db);
 }
 
 export function newId(prefix: string): string {

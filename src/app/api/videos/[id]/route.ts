@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canAccessProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
+import { canAccessProject, canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { pollComfyVideoJob } from "@/lib/providers/comfyui";
 import { pollLipSyncJob } from "@/lib/providers/lipsync";
 import { pollVideoJob } from "@/lib/providers/video";
@@ -67,4 +67,25 @@ export async function GET(
     }
   }
   return NextResponse.json({ job });
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const actor = await getSessionActor();
+  const { id } = await context.params;
+  const db = readDb();
+  const job = db.mediaJobs.find((j) => j.id === id);
+  if (!job) return NextResponse.json({ error: "Job not found." }, { status: 404 });
+  const ownerProject = db.projects.find((p) => p.id === job.projectId);
+  if (ownerProject && !canModifyProject(actor, ownerProject)) return projectForbiddenResponse();
+
+  if (job.status === "queued" || job.status === "processing") {
+    job.status = "failed";
+    job.errorMessage = "Canceled by user.";
+    job.updatedAt = new Date().toISOString();
+    writeDb(db);
+  }
+  return NextResponse.json({ canceled: true, job });
 }

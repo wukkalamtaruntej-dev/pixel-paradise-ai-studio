@@ -436,6 +436,7 @@ export interface Project {
 
 export interface WorkerConfig {
   comfyuiUrl?: string;
+  syncToken?: string;
   updatedAt?: string;
   updatedBy?: string;
 }

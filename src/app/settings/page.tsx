@@ -53,6 +53,8 @@ export default function SettingsPage() {
     vramGb?: number;
     note?: string;
     colabNotebookUrl?: string;
+    syncToken?: string;
+    syncTokenFromEnv?: boolean;
   } | null>(null);
   const [gpuBusy, setGpuBusy] = useState(false);
   const [gpuMsg, setGpuMsg] = useState("");
@@ -285,6 +287,93 @@ export default function SettingsPage() {
           {(gpuMsg || gpuStatus?.note) && (
             <p className="text-xs text-slate-300">{gpuMsg || gpuStatus?.note}</p>
           )}
+
+          {gpuStatus?.syncToken && (
+            <div className="rounded-xl border border-[#2a3363] bg-[#0b1026] p-3 space-y-1.5">
+              <div className="text-[11px] font-semibold text-emerald-200">
+                Zero Copy-Paste Auto-Connect Token (optional)
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Save this once in Colab&apos;s left bar <strong>🔑 Secrets</strong> as{" "}
+                <code className="text-cyan-300">PP_SYNC_TOKEN</code> (enable Notebook access). Then every{" "}
+                <strong>Runtime → Run all</strong> connects straight to your app automatically!
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={gpuStatus.syncToken}
+                  className="studio-input flex-1 text-[11px] font-mono text-slate-200"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(gpuStatus.syncToken || "");
+                      setGpuMsg("✅ Copied auto-sync token! Paste into Colab 🔑 Secrets as PP_SYNC_TOKEN.");
+                    } catch {
+                      setGpuMsg("Select the token box and copy manually (Ctrl+C).");
+                    }
+                  }}
+                  className="studio-btn-secondary text-[11px] py-1.5 px-3 whitespace-nowrap"
+                >
+                  Copy Token
+                </button>
+                {!gpuStatus.syncTokenFromEnv && (
+                  <button
+                    type="button"
+                    disabled={gpuBusy}
+                    onClick={async () => {
+                      setGpuBusy(true);
+                      try {
+                        const r = await fetch("/api/settings/worker", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ rotateToken: true }),
+                        });
+                        const d = await r.json();
+                        if (r.ok && d.syncToken) {
+                          setGpuStatus((prev) => (prev ? { ...prev, syncToken: d.syncToken } : prev));
+                          setGpuMsg("✅ Generated a fresh auto-sync token.");
+                        }
+                      } finally {
+                        setGpuBusy(false);
+                      }
+                    }}
+                    className="studio-btn-secondary text-[11px] py-1.5 px-3 whitespace-nowrap"
+                  >
+                    Rotate
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Free Watermark-Free FLUX Images Guide */}
+        <section className="studio-card rounded-2xl p-5 space-y-2 border border-cyan-500/30 bg-cyan-950/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-bold text-white text-sm">
+                🎨 Upgrade to Free Watermark-Free 3D Images (Cloudflare FLUX — ₹0, No Card)
+              </h2>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Already built into your app! Right now Pollinations has a 45-second wait &amp; small watermark. Switching to Cloudflare Workers AI free tier removes both (10,000 free neurons/day).
+              </p>
+            </div>
+            <StatusBadge
+              variant={providers.find((p) => p.capability === "image")?.provider === "cloudflare-workers-ai" ? "ok" : "info"}
+              label={
+                providers.find((p) => p.capability === "image")?.provider === "cloudflare-workers-ai"
+                  ? "Cloudflare Active"
+                  : "Using Pollinations (Free)"
+              }
+            />
+          </div>
+          <ol className="text-xs text-slate-300 list-decimal list-inside space-y-1">
+            <li>Create a free account at <a href="https://dash.cloudflare.com" target="_blank" rel="noreferrer" className="text-cyan-300 underline">dash.cloudflare.com</a> (no card required) and copy your <strong>Account ID</strong>.</li>
+            <li>Go to <strong>My Profile → API Tokens → Create Token</strong> using the <strong>Workers AI</strong> template.</li>
+            <li>In <strong>Render → Environment</strong>, add <code className="text-violet-300">CLOUDFLARE_ACCOUNT_ID</code> and <code className="text-violet-300">CLOUDFLARE_API_TOKEN</code>, then save.</li>
+          </ol>
         </section>
 
         {/* All Users' Projects (Owner Only) */}

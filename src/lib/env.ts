@@ -122,11 +122,16 @@ export function getProviderStatuses(): ProviderStatus[] {
     },
     {
       capability: "supabase",
-      label: "Supabase Cloud DB & Auth",
+      label: "Supabase Auth & Restart-Safe Cloud Storage",
       provider: "supabase",
       configured: supabaseOk,
-      envVars: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"],
-      costNote: "Supabase free tier covers auth, Postgres RLS, and private storage.",
+      model: process.env.SUPABASE_SERVICE_ROLE_KEY ? "Auth + Cloud Backup Active" : supabaseOk ? "Auth Only (Local Disk)" : undefined,
+      envVars: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"],
+      costNote: process.env.SUPABASE_SERVICE_ROLE_KEY
+        ? "₹0 — Projects, Colab link, images, voices & MP4s are backed up to Supabase and survive Render restarts!"
+        : supabaseOk
+          ? "Auth is active, but projects still save to temporary Render disk. Run migration 004 + add SUPABASE_SERVICE_ROLE_KEY in Render to keep everything permanently."
+          : "Supabase free tier covers auth, Postgres RLS, and private storage.",
       freeOption: "Active now: zero-setup local JSON store (data/store.json) + local disk storage (ephemeral on Render free).",
     },
   ];

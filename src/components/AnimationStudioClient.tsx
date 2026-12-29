@@ -62,8 +62,20 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
   const [exportMsg, setExportMsg] = useState("");
   const [exportPct, setExportPct] = useState(0);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ kind: "info" | "error" | "success"; text: string } | null>(null);
   const [lipLevelUi, setLipLevelUi] = useState(0);
+  const [activeJobs, setActiveJobs] = useState<
+    Array<{
+      id: string;
+      sceneId: string;
+      kind: "video" | "lipsync";
+      provider: string;
+      status: "queued" | "processing" | "completed" | "failed";
+      createdAt: string;
+      durationSec: number;
+    }>
+  >([]);
+  const [nowTs, setNowTs] = useState<number>(() => Date.now());
   const [gpuWorker, setGpuWorker] = useState<{
     isOwner?: boolean;
     configured: boolean;
@@ -87,19 +99,43 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
   const sourceBoundRef = useRef<boolean>(false);
   const lipLevelRef = useRef<number>(0);
   const lastUiLevelTsRef = useRef<number>(0);
+  const activePollIdsRef = useRef<Set<string>>(new Set());
+  const toastTimerRef = useRef<number | null>(null);
 
-  const flash = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((c) => (c === msg ? "" : c)), 3200);
+  const flash = useCallback((msg: string, forcedKind?: "info" | "error" | "success") => {
+    const inferredKind: "info" | "error" | "success" =
+      forcedKind ||
+      (/fail|error|offline|limit reached|needs config|blocked|could not|invalid|not found|cancel/i.test(msg)
+        ? "error"
+        : /done|finished|saved|connected|generated|uploaded|copied|attached/i.test(msg)
+          ? "success"
+          : "info");
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast({ kind: inferredKind, text: msg });
+    // Keep error notices visible until dismissed; auto-clear short info/success after 6s.
+    if (inferredKind !== "error") {
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast((c) => (c?.text === msg ? null : c));
+      }, 6000);
+    }
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}`);
+      const res = await fetch(`/api/projects/${projectId}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       setProject(data.project);
+      if (Array.isArray(data.mediaJobs)) {
+        const running = data.mediaJobs.filter(
+          (j: { status: string }) => j.status === "queued" || j.status === "processing"
+        );
+        setActiveJobs(running);
+      }
     } finally {
       setLoading(false);
     }
@@ -121,6 +157,12 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     void load();
     void loadGpuWorker();
   }, [load, loadGpuWorker]);
+
+  useEffect(() => {
+    if (activeJobs.length === 0) return;
+    const t = window.setInterval(() => setNowTs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [activeJobs.length]);
 
   const scenes = project?.scenes || [];
   const characters = project?.projectCharacters || [];
@@ -407,6 +449,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     setGenBusy(kind);
     try {
       const endpoint = kind === "image" ? "/api/images" : "/api/videos";
+      const requestedDur = Math.min(10, Math.max(3, Math.round(activeScene.durationSec || 5)));
       const body =
         kind === "image"
           ? {
@@ -421,9 +464,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
               projectId: project.id,
               sceneId: activeScene.id,
               prompt: activeScene.animationPrompt || activeScene.description,
-              durationSec: [3, 5, 8, 10].includes(Math.round(activeScene.durationSec))
-                ? Math.round(activeScene.durationSec)
-                : 5,
+              durationSec: requestedDur,
               useSceneImage: Boolean(activeScene.imageUrl),
             };
       const res = await fetch(endpoint, {
@@ -435,12 +476,13 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       if (res.status === 503 && data.status === "needs_configuration") {
         if (kind === "video" && gpuWorker?.isOwner) {
           setShowGpuModal(true);
-          flash("Paste your free Colab trycloudflare.com link to generate 3D videos!");
+          flash(data.error || "Paste your free Colab trycloudflare.com link to generate 3D videos!", "error");
         } else {
           flash(
             kind === "video"
               ? "Free 3D GPU is currently offline. Upload an MP4 via Clip/Img or ask the owner to connect Colab."
-              : `Needs config: set ${(data.envVars || []).join(" & ")} in Render → Environment.`
+              : `Needs config: set ${(data.envVars || []).join(" & ")} in Render → Environment.`,
+            "error"
           );
         }
         return;
@@ -448,52 +490,90 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       if (!res.ok) throw new Error(data.error || `Failed to generate ${kind}.`);
       if (data.project) setProject(data.project);
       if (kind === "video" && data.job?.id) {
+        setActiveJobs((prev) => [data.job, ...prev.filter((j) => j.id !== data.job.id)]);
         flash(
           data.freeGpu
-            ? "Sent to your free Colab T4 GPU (Wan 2.2 5B)! Takes ~10–15 min — it will auto-attach when done."
-            : `3D video job queued (${data.job.id}) — checking status automatically...`
+            ? "Sent to your free Colab T4 GPU (Wan 2.2 5B)! Takes ~8–15 min — safe to refresh, it will auto-attach when done."
+            : `3D video job queued (${data.job.id}) — checking status automatically...`,
+          "info"
         );
         void pollMediaJob(data.job.id, "video", Boolean(data.freeGpu));
       } else {
-        flash(data.notice || `Generated 3D scene frame (${data.provider || "image"})!`);
+        flash(data.notice || `Generated 3D scene frame (${data.provider || "image"})!`, "success");
       }
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Generation failed.");
+      flash(err instanceof Error ? err.message : "Generation failed.", "error");
     } finally {
       setGenBusy(null);
     }
   };
 
-  const pollMediaJob = async (jobId: string, kind: "video" | "lipsync", isFreeGpu = false) => {
+  const pollMediaJob = useCallback(async (jobId: string, kind: "video" | "lipsync", isFreeGpu = false) => {
+    if (activePollIdsRef.current.has(jobId)) return;
+    activePollIdsRef.current.add(jobId);
     const label = kind === "lipsync" ? "Lip-sync" : isFreeGpu ? "Free GPU 3D video" : "3D video";
     const maxAttempts = isFreeGpu ? 180 : 60;
     const waitMs = isFreeGpu ? 8000 : 4000;
-    for (let i = 0; i < maxAttempts; i++) {
-      await new Promise((r) => setTimeout(r, waitMs));
-      try {
-        const res = await fetch(`/api/videos/${jobId}`, { cache: "no-store" });
-        if (!res.ok) continue;
-        const d = await res.json();
-        const st = d.job?.status;
-        if (st === "completed") {
-          await load();
-          flash(`${label} finished! Attached directly to your scene.`);
-          return;
+    try {
+      for (let i = 0; i < maxAttempts; i++) {
+        if (!activePollIdsRef.current.has(jobId)) return;
+        await new Promise((r) => setTimeout(r, waitMs));
+        if (!activePollIdsRef.current.has(jobId)) return;
+        try {
+          const res = await fetch(`/api/videos/${jobId}`, { cache: "no-store" });
+          if (!res.ok) continue;
+          const d = await res.json();
+          const st = d.job?.status;
+          if (st === "queued" || st === "processing") {
+            setActiveJobs((prev) =>
+              prev.map((j) => (j.id === jobId ? { ...j, status: st } : j))
+            );
+            continue;
+          }
+          setActiveJobs((prev) => prev.filter((j) => j.id !== jobId));
+          if (st === "completed") {
+            await load();
+            flash(`${label} finished! Attached directly to your scene.`, "success");
+            return;
+          }
+          if (st === "failed") {
+            flash(`${label} failed: ${d.job?.errorMessage || "provider error"}`, "error");
+            return;
+          }
+          if (d.pollWarning && !isFreeGpu) {
+            flash(`${label} poll warning: ${d.pollWarning}`, "error");
+            return;
+          }
+        } catch {
+          // Keep polling on transient network blips
         }
-        if (st === "failed") {
-          flash(`${label} failed: ${d.job?.errorMessage || "provider error"}`);
-          return;
-        }
-        if (d.pollWarning && !isFreeGpu) {
-          flash(`${label} poll warning: ${d.pollWarning}`);
-          return;
-        }
-      } catch {
-        // Keep polling on transient network blips
+      }
+      flash(`${label} job is still processing (${jobId}). Reload in a minute to keep checking.`, "info");
+    } finally {
+      activePollIdsRef.current.delete(jobId);
+    }
+  }, [flash, load]);
+
+  const cancelMediaJob = async (jobId: string) => {
+    activePollIdsRef.current.delete(jobId);
+    setActiveJobs((prev) => prev.filter((j) => j.id !== jobId));
+    try {
+      const res = await fetch(`/api/videos/${jobId}`, { method: "DELETE" });
+      if (res.ok) {
+        flash("Canceled pending render job. You can start a new one anytime.", "info");
+      }
+    } catch {
+      flash("Could not cancel job on server — refresh to check status.", "error");
+    }
+  };
+
+  useEffect(() => {
+    for (const job of activeJobs) {
+      if ((job.status === "queued" || job.status === "processing") && !activePollIdsRef.current.has(job.id)) {
+        void pollMediaJob(job.id, job.kind, job.provider === "comfyui-colab-wan22");
       }
     }
-    flash(`${label} job is still processing (${jobId}). Reopen in a minute to check status.`);
-  };
+  }, [activeJobs, pollMediaJob]);
 
   const connectFreeGpu = async () => {
     if (!gpuUrlInput.trim()) return;
@@ -593,7 +673,8 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
       }
       if (!res.ok) throw new Error(data.error || "Lip-sync job failed.");
       if (data.job?.id) {
-        flash(`Lip-sync job queued (${data.job.id}) — checking status automatically...`);
+        setActiveJobs((prev) => [data.job, ...prev.filter((j) => j.id !== data.job.id)]);
+        flash(`Lip-sync job queued (${data.job.id}) — checking status automatically...`, "info");
         void pollMediaJob(data.job.id, "lipsync");
       } else {
         flash("Lip-sync job queued!");
@@ -1084,19 +1165,25 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       {genBusy === "image" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
                       Generate Frame (Free)
                     </button>
-                    <button
-                      type="button"
-                      disabled={genBusy !== null}
-                      onClick={() => void generateSceneAsset("video")}
-                      className="studio-btn-secondary py-1.5 px-3 text-xs"
-                    >
-                      {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (
-                        <span
-                          className={`inline-block w-2 h-2 rounded-full ${gpuWorker?.reachable ? "bg-emerald-400" : "bg-amber-400"}`}
-                        />
-                      )}
-                      Generate 3D Video (Free GPU)
-                    </button>
+                    {(gpuWorker?.isOwner || gpuWorker?.configured) ? (
+                      <button
+                        type="button"
+                        disabled={genBusy !== null}
+                        onClick={() => void generateSceneAsset("video")}
+                        className="studio-btn-secondary py-1.5 px-3 text-xs"
+                      >
+                        {genBusy === "video" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (
+                          <span
+                            className={`inline-block w-2 h-2 rounded-full ${gpuWorker?.reachable ? "bg-emerald-400" : "bg-amber-400"}`}
+                          />
+                        )}
+                        Generate 3D Video (Free GPU)
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 self-center px-1">
+                        Free 3D GPU offline — use Clip/Img to upload MP4
+                      </span>
+                    )}
                     {gpuWorker?.isOwner && (
                       <button
                         type="button"
@@ -1706,9 +1793,55 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
         </div>
       )}
 
+      {activeJobs.length > 0 && (
+        <div className="fixed bottom-16 right-5 z-40 max-w-sm w-[calc(100vw-2.5rem)] studio-card rounded-2xl border border-cyan-500/40 bg-[#0d1330]/95 p-3 shadow-2xl space-y-2">
+          {activeJobs.map((j) => {
+            const elapsedSec = Math.max(0, Math.floor((nowTs - new Date(j.createdAt).getTime()) / 1000));
+            const label = j.kind === "lipsync" ? "Lip-sync" : j.provider === "comfyui-colab-wan22" ? "Free GPU 3D video" : "3D video";
+            return (
+              <div key={j.id} className="flex items-center justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-semibold text-white">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-300 shrink-0" />
+                    <span className="truncate">{label} ({j.status})</span>
+                  </div>
+                  <div className="text-[10px] text-slate-300 font-mono">
+                    Elapsed {fmt(elapsedSec)} • Safe to refresh tab
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void cancelMediaJob(j.id)}
+                  className="text-[10px] font-semibold px-2 py-1 rounded-md border border-rose-400/40 text-rose-200 hover:bg-rose-500/20 shrink-0"
+                >
+                  Cancel
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-full bg-[#121636]/95 border border-violet-400/50 text-white px-4 py-2 text-xs font-semibold shadow-2xl">
-          {toast}
+        <div
+          role={toast.kind === "error" ? "alert" : "status"}
+          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-start gap-2.5 ${
+            toast.kind === "error"
+              ? "bg-rose-950/95 border-rose-400/60 text-rose-100"
+              : toast.kind === "success"
+                ? "bg-emerald-950/95 border-emerald-400/60 text-emerald-100"
+                : "bg-[#121636]/95 border-violet-400/50 text-white"
+          }`}
+        >
+          <span className="leading-relaxed">{toast.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setToast(null)}
+            className="text-current/70 hover:text-current text-sm leading-none px-1 shrink-0"
+          >
+            ×
+          </button>
         </div>
       )}
     </div>

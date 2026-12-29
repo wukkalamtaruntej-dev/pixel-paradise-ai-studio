@@ -34,6 +34,8 @@ async function generateWithCloudflare(params: {
   const endpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
   const images: Array<{ buffer: Buffer; mimeType: string }> = [];
 
+  const cleanPrompt = params.prompt.split(/\bAvoid:\s*/i)[0].replace(/\s+/g, " ").trim().slice(0, 1800);
+
   for (let i = 0; i < params.variations; i++) {
     const res = await fetch(endpoint, {
       method: "POST",
@@ -42,12 +44,18 @@ async function generateWithCloudflare(params: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        prompt: params.prompt.slice(0, 1800),
+        prompt: cleanPrompt,
         num_steps: 4,
       }),
+      signal: AbortSignal.timeout(45000),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(
+          "Cloudflare Workers AI rejected the token. Double-check CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (Workers AI Read/Write permission) in Render → Environment."
+        );
+      }
       throw new Error(`Cloudflare Workers AI HTTP ${res.status}: ${errText.slice(0, 220)}`);
     }
     const contentType = res.headers.get("content-type") || "";

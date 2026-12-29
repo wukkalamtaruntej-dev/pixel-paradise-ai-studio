@@ -2,6 +2,21 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import crypto from "crypto";
+import { uploadCloudAsset } from "@/lib/supabase/persistence";
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+};
 
 const DATA_ROOT = process.env.VERCEL
   ? path.join(os.tmpdir(), "pixel-paradise-data")
@@ -32,7 +47,9 @@ export async function saveUploadedFile(params: {
   const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}${ext}`;
   const filePath = path.join(targetDir, fileName);
   fs.writeFileSync(filePath, params.buffer);
-  const url = `/api/files/uploads/${safeSubdir}/${fileName}`;
+  const relPath = `uploads/${safeSubdir}/${fileName}`;
+  void uploadCloudAsset(relPath, params.buffer, MIME_BY_EXT[ext] || "application/octet-stream");
+  const url = `/api/files/${relPath}`;
   return { url, filePath };
 }
 
