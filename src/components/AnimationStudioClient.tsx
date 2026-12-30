@@ -29,6 +29,14 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { AtmosphereOverlay } from "@/components/AtmosphereOverlay";
+import {
+  CINEMATIC_PRESETS,
+  FX_OPTIONS,
+  GRADE_OPTIONS,
+  getCameraClass,
+  getGradeCssFilter,
+} from "@/lib/cinematicPresets";
 import { render2DRiggedFrame, sampleSpeechCadence } from "@/lib/rigged2DRenderer";
 import type {
   AspectRatio,
@@ -636,6 +644,27 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     }
   };
 
+  const generateTurnaround = async (charId: string, charName: string) => {
+    if (!project || genBusy) return;
+    setGenBusy(`turn-${charId}`);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/characters/${charId}/turnaround`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash(data.error || `Could not generate turnaround for ${charName}.`, "error");
+        return;
+      }
+      if (data.project) setProject(data.project);
+      flash(data.notice || `Generated turnaround sheet for ${charName}!`, "success");
+    } catch {
+      flash(`Network error generating turnaround for ${charName}.`, "error");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
   const generateSceneVoice = async () => {
     if (!project || !activeScene) return;
     const dlg = activeScene.dialogues?.[0];
@@ -1119,22 +1148,40 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             <p className="text-[10px] text-slate-500">Extracted from your script — editing is optional.</p>
             <div className="space-y-1.5">
               {characters.map((ch) => (
-                <div key={ch.id} className="rounded-xl border border-[#282f5c] bg-[#111530] p-2.5 flex items-center justify-between gap-2 text-xs">
-                  <div className="min-w-0">
-                    <div className="font-bold text-white truncate flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ch.primaryColor || "#8b5cf6" }} />
-                      {ch.name}
+                <div key={ch.id} className="rounded-xl border border-[#282f5c] bg-[#111530] p-2.5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white truncate flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: ch.primaryColor || "#8b5cf6" }} />
+                        {ch.name}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">{ch.species} • {ch.voiceType.replace(/_/g, " ")}</div>
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">{ch.species} • {ch.voiceType.replace(/_/g, " ")}</div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingChar(ch)}
+                      className="p-1.5 rounded-lg hover:bg-[#1e2550] text-slate-300"
+                      title="Optional edit"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setEditingChar(ch)}
-                    className="p-1.5 rounded-lg hover:bg-[#1e2550] text-slate-300"
-                    title="Optional edit"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
+                  {ch.referenceImageUrl && (
+                    <a href={ch.referenceImageUrl} target="_blank" rel="noreferrer" className="block rounded-lg overflow-hidden border border-white/10">
+                      <img src={ch.referenceImageUrl} alt={`${ch.name} turnaround sheet`} className="w-full h-16 object-cover" />
+                    </a>
+                  )}
+                  {ch.archetype !== "narrator" && (
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void generateTurnaround(ch.id, ch.name)}
+                      className="w-full flex items-center justify-center gap-1.5 text-[10px] font-semibold px-2 py-1 rounded-lg bg-violet-600/20 hover:bg-violet-600/35 border border-violet-400/30 text-violet-100"
+                    >
+                      {genBusy === `turn-${ch.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3 text-cyan-300" />}
+                      {ch.referenceImageUrl ? "Refresh Turnaround Sheet" : "Generate Turnaround (₹0)"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -1308,6 +1355,7 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       autoPlay={isPlaying}
                       loop
                       playsInline
+                      style={{ filter: getGradeCssFilter(activeScene.grade) }}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -1315,9 +1363,11 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                       src={activeScene.imageUrl}
                       alt={activeScene.title}
                       onClick={togglePlay}
-                      className="w-full h-full object-cover cursor-pointer pp-kenburns-live"
+                      style={{ filter: getGradeCssFilter(activeScene.grade) }}
+                      className={`w-full h-full object-cover cursor-pointer ${getCameraClass(activeScene.cameraDirection)}`}
                     />
                   )}
+                  <AtmosphereOverlay fx={activeScene.fx} />
                   {(isPlaying || lipLevelUi > 0.04) && (
                     <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-sm border border-cyan-400/35 text-[10px] font-bold text-cyan-200">
                       <span className="flex items-end gap-[2px] h-3">
@@ -1506,6 +1556,77 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
                 <span>Duration: {activeScene.durationSec}s</span>
                 <input type="range" min={2.5} max={15} step={0.5} value={activeScene.durationSec} onChange={(e) => updateActive({ durationSec: Number(e.target.value) })} className="w-full accent-violet-500 mt-2" />
               </label>
+            </div>
+
+            <div className="space-y-2 rounded-lg border border-[#232952] bg-[#090d1f]/70 p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-white">1-Click Look Presets</span>
+                <span className="text-[10px] text-emerald-300">Live + MP4 (₹0)</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {CINEMATIC_PRESETS.map((preset) => {
+                  const isActive =
+                    (activeScene.grade || "none") === preset.grade &&
+                    (activeScene.fx || "none") === preset.fx &&
+                    (activeScene.cameraDirection || "zoomIn") === preset.camera;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.description}
+                      onClick={() =>
+                        updateActive({
+                          grade: preset.grade,
+                          fx: preset.fx,
+                          cameraDirection: preset.camera,
+                        })
+                      }
+                      className={`flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-[10px] font-medium transition ${
+                        isActive
+                          ? "border-cyan-400/70 bg-cyan-500/15 text-white"
+                          : "border-[#252c55] bg-[#101533] text-slate-300 hover:border-violet-400/50 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full border border-white/25"
+                        style={{ background: preset.swatch }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-0.5">
+                <label className="space-y-1 text-slate-400">
+                  <span>Color Grade</span>
+                  <select
+                    value={activeScene.grade || "none"}
+                    onChange={(e) => updateActive({ grade: e.target.value })}
+                    className="studio-input text-xs py-1.5"
+                  >
+                    {GRADE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1 text-slate-400">
+                  <span>Atmosphere FX</span>
+                  <select
+                    value={activeScene.fx || "none"}
+                    onChange={(e) => updateActive({ fx: e.target.value })}
+                    className="studio-input text-xs py-1.5"
+                  >
+                    {FX_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
             </div>
 
             <label className="block space-y-1 text-slate-400">

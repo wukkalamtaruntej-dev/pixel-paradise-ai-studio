@@ -2,6 +2,7 @@ import { spawn } from "child_process";
 import fs from "fs";
 import path from "path";
 import type { AspectRatio, AudioTrack, ExportShortsOptions, Scene } from "@/types/studio";
+import { buildFfmpegGradeAndFxFilters, buildFfmpegZoompan } from "./cinematicPresets";
 import { resolveAssetUrlToLocalPath } from "./storage";
 
 const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
@@ -266,28 +267,35 @@ export async function renderSceneSegment(params: {
     inputs.push("-loop", "1", "-t", String(duration), "-i", imagePath!);
     if (isVertical && shorts?.blurFrame) {
       const fgH = Math.round(h * 0.52);
+      const fgZoom = buildFfmpegZoompan({
+        cameraDirection: scene.cameraDirection,
+        frames,
+        w,
+        h: fgH,
+        fps,
+      });
       filterParts.push(
         `[0:v]split=2[bgsrc][fgsrc];` +
           `[bgsrc]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=24:4,eq=brightness=-0.08,fps=${fps}[bg];` +
-          `[fgsrc]scale=${Math.round(w * 1.15)}:${Math.round(fgH * 1.15)}:force_original_aspect_ratio=increase,crop=${Math.round(w * 1.15)}:${Math.round(fgH * 1.15)},zoompan=z='min(zoom+0.0014,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${fgH}:fps=${fps},setsar=1[fg];` +
+          `[fgsrc]scale=${Math.round(w * 1.18)}:${Math.round(fgH * 1.18)}:force_original_aspect_ratio=increase,crop=${Math.round(w * 1.18)}:${Math.round(fgH * 1.18)},${fgZoom},setsar=1[fg];` +
           `[bg][fg]overlay=(W-w)/2:(H-h)/2[vraw]`
       );
     } else {
+      const mainZoom = buildFfmpegZoompan({
+        cameraDirection: scene.cameraDirection,
+        frames,
+        w,
+        h,
+        fps,
+      });
       filterParts.push(
-        `[0:v]scale=${Math.round(w * 1.15)}:${Math.round(h * 1.15)}:force_original_aspect_ratio=increase,crop=${Math.round(w * 1.15)}:${Math.round(h * 1.15)},zoompan=z='min(zoom+0.0014,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=${fps},setsar=1[vraw]`
+        `[0:v]scale=${Math.round(w * 1.18)}:${Math.round(h * 1.18)}:force_original_aspect_ratio=increase,crop=${Math.round(w * 1.18)}:${Math.round(h * 1.18)},${mainZoom},setsar=1[vraw]`
       );
     }
   }
 
-  // Dramatic mood grading (matches grayscale silence freeze in Videos 1 & 2)
-  const postChain: string[] = [];
-  if (scene.fx === "freeze" || scene.grade === "freeze") {
-    postChain.push("eq=saturation=0.08:brightness=-0.12:contrast=1.24");
-  } else if (scene.grade === "golden") {
-    postChain.push("eq=saturation=1.18:contrast=1.06");
-  } else if (scene.grade === "moody" || scene.grade === "noir") {
-    postChain.push("eq=saturation=0.72:brightness=-0.08:contrast=1.22");
-  }
+  // Cinematic LUT-style color grades & atmospheric FX
+  const postChain: string[] = buildFfmpegGradeAndFxFilters(scene.grade, scene.fx);
 
   // Burn in ASS Shorts captions, hook header, counter, and cliffhanger end card
   if (assPath) {

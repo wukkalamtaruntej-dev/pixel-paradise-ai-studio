@@ -541,6 +541,73 @@ input[type="checkbox"]:checked {
   will-change: transform;
 }
 
+@keyframes ppCamZoomIn {
+  0% { transform: scale(1.0) translate3d(0, 0, 0); }
+  100% { transform: scale(1.14) translate3d(0, -1%, 0); }
+}
+@keyframes ppCamZoomOut {
+  0% { transform: scale(1.15) translate3d(0, -1%, 0); }
+  100% { transform: scale(1.0) translate3d(0, 0, 0); }
+}
+@keyframes ppCamPanRight {
+  0% { transform: scale(1.14) translate3d(-4%, 0, 0); }
+  100% { transform: scale(1.14) translate3d(4%, 0, 0); }
+}
+@keyframes ppCamPanLeft {
+  0% { transform: scale(1.14) translate3d(4%, 0, 0); }
+  100% { transform: scale(1.14) translate3d(-4%, 0, 0); }
+}
+.pp-cam-zoom-in { animation: ppCamZoomIn 9s ease-in-out infinite alternate; will-change: transform; }
+.pp-cam-zoom-out { animation: ppCamZoomOut 9s ease-in-out infinite alternate; will-change: transform; }
+.pp-cam-pan-right { animation: ppCamPanRight 9s ease-in-out infinite alternate; will-change: transform; }
+.pp-cam-pan-left { animation: ppCamPanLeft 9s ease-in-out infinite alternate; will-change: transform; }
+.pp-cam-static { transform: scale(1.02); }
+
+@keyframes ppMoteDrift {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  25% { opacity: 0.78; }
+  75% { opacity: 0.65; }
+  100% { transform: translate3d(18px, -110px, 0) scale(1.2); opacity: 0; }
+}
+.pp-mote-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(254, 243, 199, 0.95), rgba(251, 191, 36, 0.15));
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+  animation: ppMoteDrift 7s ease-in-out infinite;
+}
+
+@keyframes ppSparklePulse {
+  0%, 100% { transform: scale(0.4) translate3d(0, 0, 0); opacity: 0; }
+  45% { transform: scale(1.2) translate3d(-10px, -45px, 0); opacity: 0.95; }
+}
+.pp-sparkle-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffffff, rgba(165, 243, 252, 0.35));
+  box-shadow: 0 0 14px rgba(103, 232, 249, 0.9);
+  animation: ppSparklePulse 4.5s ease-in-out infinite;
+}
+
+@keyframes ppRainFall {
+  0% { transform: translate3d(0, -15%, 0) rotate(12deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate3d(-32px, 115vh, 0) rotate(12deg); opacity: 0; }
+}
+.pp-rain-drop {
+  position: absolute;
+  top: -10%;
+  width: 1.5px;
+  height: 46px;
+  background: linear-gradient(to bottom, transparent, rgba(186, 230, 253, 0.8));
+  animation: ppRainFall 0.9s linear infinite;
+}
+
+.pp-film-grain {
+  background-image: radial-gradient(rgba(255,255,255,0.28) 1px, transparent 0);
+  background-size: 6px 6px;
+}
+
 .pp-spring-press {
   transition: transform 200ms var(--pp-ease-spring), border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
 }
