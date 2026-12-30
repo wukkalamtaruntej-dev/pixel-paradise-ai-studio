@@ -5,10 +5,23 @@ import { createAnimationProjectSchema } from "@/lib/schemas";
 import { newId, readDb, writeDb } from "@/lib/store";
 import { canAccessProject, getSessionActor } from "@/lib/auth";
 import { checkContentSafety } from "@/lib/safety";
+import { checkDailyQuota, checkRateLimit, FREE_TIER_LIMITS, getClientKey } from "@/lib/limits";
 import type { PipelineStage, Project, ProjectCharacter, ReferenceVideoInfo } from "@/types/studio";
 
 export async function POST(req: Request) {
   const actor = await getSessionActor();
+  const rl = checkRateLimit({
+    key: getClientKey(req, actor.id),
+    scope: "cartoon_create",
+    limit: 6,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Too many requests. Please wait ${rl.retryAfterSec}s before creating another film.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
+  }
   const body = await req.json().catch(() => ({}));
   const parsed = createAnimationProjectSchema.safeParse({
     ...body,
@@ -22,6 +35,15 @@ export async function POST(req: Request) {
   }
 
   const data = parsed.data;
+  if (!actor.isOwner && data.targetDurationSec > FREE_TIER_LIMITS.maxVideoDurationSec) {
+    return NextResponse.json(
+      {
+        error: `Free ₹0 Mode supports videos up to ${FREE_TIER_LIMITS.maxVideoDurationSec} seconds. Shorten duration or pick Auto.`,
+        status: "limit_reached",
+      },
+      { status: 400 }
+    );
+  }
   const safety = checkContentSafety(data.input, data.creativeDirection);
   if (!safety.safe) {
     return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
@@ -29,6 +51,12 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
   const projectId = newId("proj"); // Guaranteed unique ID per independent generation
   const db = readDb();
+  if (!actor.isOwner) {
+    const quota = checkDailyQuota({ db, kind: "project", userId: actor.id });
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.message, status: "limit_reached" }, { status: 429 });
+    }
+  }
 
   // Only reuse characters when user EXPLICITLY opts in AND selects a project they may access
   let reusedCharacters: ProjectCharacter[] | undefined;

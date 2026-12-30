@@ -6,10 +6,23 @@ import { resolveAssetUrlToLocalPath, saveUploadedFile } from "@/lib/storage";
 import { newId, readDb, writeDb } from "@/lib/store";
 import { canModifyProject, getSessionActor, projectForbiddenResponse } from "@/lib/auth";
 import { applySafetyToImagePrompt, checkContentSafety } from "@/lib/safety";
+import { checkDailyQuota, checkRateLimit, getClientKey } from "@/lib/limits";
 
 export async function POST(req: Request) {
   try {
     const actor = await getSessionActor();
+    const rl = checkRateLimit({
+      key: getClientKey(req, actor.id),
+      scope: "images",
+      limit: 6,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Too many image requests. Please wait ${rl.retryAfterSec}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
     const body = await req.json();
     const parsed = imageGenerateSchema.safeParse(body);
     if (!parsed.success) {
@@ -20,6 +33,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: safety.reason, status: "blocked_safety" }, { status: 400 });
     }
     const db = readDb();
+    if (!actor.isOwner) {
+      const quota = checkDailyQuota({ db, kind: "image", userId: actor.id });
+      if (!quota.allowed) {
+        return NextResponse.json({ error: quota.message, status: "limit_reached" }, { status: 429 });
+      }
+    }
     const project = db.projects.find((p) => p.id === parsed.data.projectId);
     const scene = project?.scenes.find((s) => s.id === parsed.data.sceneId);
     if (!project || !scene) return NextResponse.json({ error: "Project or scene not found." }, { status: 404 });

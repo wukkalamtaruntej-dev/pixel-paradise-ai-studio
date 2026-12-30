@@ -239,7 +239,23 @@ function createInitialDb(): StudioDatabase {
   };
 }
 
+function assertLocalFallbackAllowed() {
+  const isBuild = process.env.NEXT_PHASE === "phase-production-build";
+  if (isBuild) return;
+  const isProd = process.env.NODE_ENV === "production";
+  const hasCloud = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  );
+  if (isProd && !hasCloud && process.env.ALLOW_LOCAL_JSON_STORE !== "true") {
+    throw new Error(
+      "Local data/store.json fallback is disabled in production. Configure NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in your environment."
+    );
+  }
+}
+
 function ensureStoreFile() {
+  assertLocalFallbackAllowed();
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(STORE_PATH)) {
     fs.writeFileSync(STORE_PATH, JSON.stringify(createInitialDb(), null, 2), "utf8");

@@ -68,6 +68,16 @@ export async function updateSession(request: NextRequest) {
 
   const isPublic =
     pathname === "/" ||
+    pathname === "/pricing" ||
+    pathname === "/faq" ||
+    pathname === "/about" ||
+    pathname === "/contact" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
+    pathname === "/voices" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/robots.txt" ||
+    pathname.startsWith("/opengraph-image") ||
     pathname.startsWith("/login") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/auth/") ||
@@ -75,6 +85,9 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith("/api/health") ||
     pathname === "/api/settings/worker/sync" ||
     pathname.startsWith("/demo/") ||
+    pathname.startsWith("/samples/") ||
+    pathname.startsWith("/shows/") ||
+    pathname.startsWith("/orbs/") ||
     pathname === "/icon.svg";
 
   // Allow explicit demo-mode browsing even if Supabase is configured, via cookie flag

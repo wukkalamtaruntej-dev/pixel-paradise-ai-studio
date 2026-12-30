@@ -4,7 +4,26 @@ import { concatSegments, getDimensions, renderSceneSegment } from "./ffmpeg";
 import { getExportOutputPath } from "./storage";
 import { readDb, writeDb } from "./store";
 
+function cleanupStaleTempExports() {
+  const exportsRoot = path.join(process.cwd(), "data", "exports");
+  if (!fs.existsSync(exportsRoot)) return;
+  const cutoff = Date.now() - 60 * 60 * 1000;
+  try {
+    for (const name of fs.readdirSync(exportsRoot)) {
+      if (!name.startsWith("tmp-")) continue;
+      const full = path.join(exportsRoot, name);
+      const st = fs.statSync(full);
+      if (st.isDirectory() && st.mtimeMs < cutoff) {
+        fs.rmSync(full, { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // non-fatal cleanup
+  }
+}
+
 export async function runExportJob(exportJobId: string): Promise<void> {
+  cleanupStaleTempExports();
   const db = readDb();
   const job = db.exportJobs.find((j) => j.id === exportJobId);
   if (!job) return;
