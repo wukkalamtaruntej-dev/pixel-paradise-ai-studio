@@ -45,7 +45,7 @@ async function generateWithCloudflare(params: {
       },
       body: JSON.stringify({
         prompt: cleanPrompt,
-        num_steps: 4,
+        steps: 4,
       }),
       signal: AbortSignal.timeout(45000),
     });
@@ -63,10 +63,17 @@ async function generateWithCloudflare(params: {
       const data = await res.json();
       const b64 = data?.result?.image;
       if (!b64) throw new Error("Cloudflare Workers AI response did not include image data.");
-      images.push({ buffer: Buffer.from(b64, "base64"), mimeType: "image/png" });
+      const buf = Buffer.from(b64, "base64");
+      const mimeType =
+        buf[0] === 0xff && buf[1] === 0xd8
+          ? "image/jpeg"
+          : buf[0] === 0x89 && buf[1] === 0x50
+            ? "image/png"
+            : "image/jpeg";
+      images.push({ buffer: buf, mimeType });
     } else {
       const ab = await res.arrayBuffer();
-      images.push({ buffer: Buffer.from(ab), mimeType: contentType || "image/png" });
+      images.push({ buffer: Buffer.from(ab), mimeType: contentType || "image/jpeg" });
     }
   }
 
