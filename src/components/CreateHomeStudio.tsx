@@ -130,7 +130,7 @@ const STORY_LIBRARY: StoryCard[] = [
     aspect: "16:9",
     creative: "Semi-realistic prehistoric adventure through misty fern valleys",
     prompt:
-      "Title: Dawn of the Fern Valley\n\nScene 1:\nA cute young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.",
+      "Title: Dawn of the Fern Valley\n\nScene 1:\nA cute young sauropod dinosaur crosses towering Cretaceous tree ferns as golden mist rises.\nNarrator: Millions of years ago, giant herds shaped ancient river valleys.\n\nScene 2:\nA feathered gliding creature dives down from a volcanic ridge to warn the herd.\nNarrator: High above the valley, a watchful flyer spots danger and calls out to the herd!",
   },
   {
     id: "telugu",
@@ -141,10 +141,10 @@ const STORY_LIBRARY: StoryCard[] = [
     mode: "script",
     animMode: "3d_cinematic",
     direction: "auto",
-    lang: "english_telugu",
+    lang: "telugu",
     aspect: "9:16",
     prompt:
-      "Title: చెట్ల రహస్యం\nScene 1:\nA friendly glowing diya spirit floats through a twilight lane filled with festive lanterns.\nNarrator: చెట్లు నీటిని వేర్ల నుండి ఆకులకు ఎలా పంపిస్తాయో మీకు తెలుసా?\n\nScene 2:\nShow an underground cutaway of roots pulling shimmering water droplets upward.",
+      "Title: చెట్ల రహస్యం\nScene 1:\nA friendly glowing diya spirit floats through a twilight lane filled with festive lanterns.\nNarrator: చెట్లు నీటిని వేర్ల నుండి ఆకులకు ఎలా పంపిస్తాయో మీకు తెలుసా?\n\nScene 2:\nShow an underground cutaway of roots pulling shimmering water droplets upward.\nNarrator: చెట్ల వేర్లు నేల లోపల నుండి నీటిని మరియు పోషకాలను పీల్చుకుని, సన్నని నాళాల ద్వారా పైకి ఆకులకు పంపిస్తాయి.",
   },
   {
     id: "ancient",

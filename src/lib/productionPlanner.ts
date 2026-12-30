@@ -947,9 +947,17 @@ export async function generateProductionPlan(params: {
         ? "Realistic 3D scientific/educational visualization"
         : `Genuine 3D Cinematic Animation (${THREE_D_DIRECTION_LABELS[params.threeDDirection]}) — sculpted 3D geometry, PBR materials, soft shadows, depth of field, varied camera moves, NO flat 2D/cutout look`;
 
+  const languageRules =
+    params.language === "telugu"
+      ? "STRICT LANGUAGE RULE (TELUGU ONLY): Write project_title, summary, moral, and EVERY SINGLE scene's dialogue and narration strictly in fluent, natural Telugu script (తెలుగు). Do NOT leave ANY scene in English! If a scene in the input only has visual directions, invent a short matching spoken narration line in Telugu. Keep technical fields (image_prompt, animation_prompt, negative_prompt, shot_type, camera, lighting, action) in English so 3D image/video models render accurately."
+      : params.language === "english_telugu"
+        ? "STRICT LANGUAGE RULE (CONSISTENT BILINGUAL): Use the SAME pattern on EVERY SINGLE scene — write each scene's narration/dialogue with English first followed by the Telugu translation in parentheses, e.g. 'Trees pull water up through their roots. (చెట్లు తమ వేర్ల ద్వారా నీటిని పైకి లాగుతాయి.)'. NEVER write Scene 1 in Telugu only and Scene 2 in English only! Keep image_prompt, animation_prompt, and negative_prompt in English."
+        : "STRICT LANGUAGE RULE (ENGLISH ONLY): Write project_title, summary, moral, and EVERY SINGLE scene's dialogue and narration strictly in clear, natural English. Never leave narration empty if there is no character dialogue.";
+
   const systemPrompt = `You are a senior animation director building a UNIQUE per-project production plan for Pixel Paradise AI Studio (project_id=${params.projectId}).
 Animation mode: ${modeDesc}.
 Language: ${params.language}. Aspect ratio: ${params.aspectRatio}. Target duration: ${params.targetDurationSec ? `${params.targetDurationSec}s` : "auto from script"}.
+${languageRules}
 Optional creative direction: ${params.creativeDirection || "none"}.
 ${reusedBlock}
 ${refBlock}
@@ -959,6 +967,7 @@ Rules:
 - Design unique environments, architecture, materials, color palette, weather, and lighting specifically for THIS script.
 - Keep characters visually consistent across all scenes within THIS project using consistency_reference.
 - Never repeat generic park/classroom/bedroom backgrounds unless the script takes place there.
+- Every scene MUST include spoken dialogue OR narration in the selected language (never leave narration/dialogue empty and never copy visual stage directions like "Show an underground cutaway..." into narration).
 - Return ONLY valid JSON matching the exact schema requested.`;
 
   const userPrompt = `Analyze this script/topic and return ONLY valid JSON matching this EXACT nested structure (no extra wrapper, no markdown):

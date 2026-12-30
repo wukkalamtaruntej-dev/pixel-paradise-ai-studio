@@ -613,6 +613,29 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
     }
   };
 
+  const translateAllScenes = async (targetLang: "english" | "telugu" | "english_telugu") => {
+    if (!project || genBusy) return;
+    setGenBusy("translate");
+    try {
+      const res = await fetch(`/api/projects/${project.id}/language`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language: targetLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        flash(data.error || "Could not translate scenes.", "error");
+        return;
+      }
+      if (data.project) setProject(data.project);
+      flash(data.notice || "All scenes updated to the selected language!", "success");
+    } catch {
+      flash("Network error while translating scenes.", "error");
+    } finally {
+      setGenBusy(null);
+    }
+  };
+
   const generateSceneVoice = async () => {
     if (!project || !activeScene) return;
     const dlg = activeScene.dialogues?.[0];
@@ -1037,8 +1060,56 @@ export function AnimationStudioClient({ projectId }: { projectId: string }) {
             <div className="flex flex-wrap gap-1.5 pt-1 text-[10px]">
               <span className="px-2 py-0.5 rounded bg-[#161c40] text-violet-200">{aspect}</span>
               <span className="px-2 py-0.5 rounded bg-[#161c40] text-cyan-200">{(project.visualDirection?.directionKey || project.visualStyle).replace(/_/g, " ")}</span>
-              <span className="px-2 py-0.5 rounded bg-[#161c40] text-amber-200">{project.language}</span>
+              <span className="px-2 py-0.5 rounded bg-[#161c40] text-amber-200">{project.language.replace("_", " + ")}</span>
             </div>
+
+            {(() => {
+              const hasTe = scenes.some((s) => /[\u0C00-\u0C7F]/.test(s.subtitleText || s.narration || s.dialogues?.[0]?.text || ""));
+              const hasEnOnly = scenes.some((s) => {
+                const t = (s.subtitleText || s.narration || s.dialogues?.[0]?.text || "").trim();
+                return t.length > 0 && !/[\u0C00-\u0C7F]/.test(t) && /[a-zA-Z]{4,}/.test(t);
+              });
+              const isMixed = hasTe && hasEnOnly;
+              return (
+                <div className={`mt-2 rounded-xl border p-2 space-y-1.5 ${isMixed ? "border-amber-400/50 bg-amber-950/25" : "border-[#282f5c] bg-[#111530]"}`}>
+                  <div className="text-[10px] font-semibold flex items-center justify-between gap-1 text-slate-200">
+                    <span>{isMixed ? "⚠️ Mixed languages detected" : "Unify scene language"}</span>
+                    {genBusy === "translate" && <Loader2 className="w-3 h-3 animate-spin text-amber-300" />}
+                  </div>
+                  {isMixed && (
+                    <p className="text-[10px] text-amber-200/90 leading-snug">
+                      Some scenes are Telugu and some are English. Tap below to make all scenes match:
+                    </p>
+                  )}
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void translateAllScenes("telugu")}
+                      className="flex-1 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-violet-600/30 hover:bg-violet-600/50 text-violet-100 border border-violet-400/30"
+                    >
+                      All తెలుగు
+                    </button>
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void translateAllScenes("english")}
+                      className="flex-1 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-cyan-600/25 hover:bg-cyan-600/45 text-cyan-100 border border-cyan-400/30"
+                    >
+                      All English
+                    </button>
+                    <button
+                      type="button"
+                      disabled={genBusy !== null}
+                      onClick={() => void translateAllScenes("english_telugu")}
+                      className="flex-1 text-[10px] font-semibold px-1.5 py-1 rounded-md bg-emerald-600/25 hover:bg-emerald-600/45 text-emerald-100 border border-emerald-400/30"
+                    >
+                      Both
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="space-y-2">
